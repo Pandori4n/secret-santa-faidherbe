@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Santa • Tirage au sort & Exclusions</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Playfair Display (Titres festifs) & Inter (Interface lisible) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Canvas Confetti pour les célébrations -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <!-- Fichier config.js généré automatiquement par Netlify à partir de vos variables secrètes -->
+  <script src="config.js"></script>
+
+  <!-- Firebase SDK (Synchronisation temps réel des idées cadeaux, compatible GitHub Pages & Netlify) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.CloudSync = {
+      enabled: false,
+      db: null,
+      auth: null,
+      user: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'secret-santa-web',
+      unsubscribe: null,
+
+      async init() {
+        try {
+          let config = null;
+          if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+            config = JSON.parse(__firebase_config);
+          } else if (window.CUSTOM_FIREBASE_CONFIG && window.CUSTOM_FIREBASE_CONFIG.apiKey !== "VOTRE_API_KEY") {
+            config = window.CUSTOM_FIREBASE_CONFIG;
+          }
+
+          if (!config) {
+            return false;
+          }
+
+          const app = initializeApp(config);
+          this.auth = getAuth(app);
+          this.db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(this.auth, __initial_auth_token);
+            this.user = cred.user;
+          } else {
+            const cred = await signInAnonymously(this.auth);
+            this.user = cred.user;
+          }
+          this.enabled = true;
+          return true;
+        } catch (err) {
+          console.warn('Synchronisation cloud indisponible, repli sur le lien autonome.', err);
+          this.enabled = false;
+          return false;
+        }
+      },
+
+      getRoomDocRef(roomId) {
+        return doc(this.db, 'artifacts', this.appId, 'public', 'data', 'secret_santa_rooms', roomId);
+      },
+
+      async saveRoom(roomId, roomData) {
+        if (!this.enabled || !this.user || !roomId) return false;
+        try {
+          await setDoc(this.getRoomDocRef(roomId), {
+            ...roomData,
+            updatedAt: Date.now()
+          }, { merge: true });
+          return true;
+        } catch (err) {
+          console.error('Erreur sauvegarde cloud:', err);
+          return false;
+        }
+      },
+
+      listenRoom(roomId, onUpdate) {
+        if (!this.enabled || !this.user || !roomId) return;
+        if (this.unsubscribe) {
+          this.unsubscribe();
+        }
+        const ref = this.getRoomDocRef(roomId);
+        this.unsubscribe = onSnapshot(ref, (snap) => {
+          if (snap.exists()) {
+            onUpdate(snap.data());
+          }
+        }, (err) => {
+          console.error('Erreur écoute temps réel:', err);
+        });
+      }
+    };
+  </script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            cranberry: {
+              50: '#fdf2f4',
+              100: '#fce7eb',
+              200: '#f9d0d9',
+              500: '#c8233c',
+              600: '#a91b31',
+              700: '#8c1528',
+              800: '#751525',
+              900: '#641623',
+            },
+            pine: {
+              50: '#f2f7f4',
+              100: '#e0ede6',
+              600: '#276749',
+              700: '#1e523a',
+              800: '#18422f',
+              900: '#133627',
+            },
+            gold: {
+              50: '#fbf8f1',
+              100: '#f5edd8',
+              300: '#e3c578',
+              400: '#d4af37',
+              500: '#b89225',
+              600: '#96721a',
+            },
+            cream: '#FAF7F2',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #FAF7F2;
+      background-image: radial-gradient(#e6dec8 0.8px, transparent 0.8px), radial-gradient(#e6dec8 0.8px, #FAF7F2 0.8px);
+      background-size: 32px 32px;
+      background-position: 0 0, 16px 16px;
+    }
+
+    /* Animation douce des flocons en arrière-plan */
+    .snowflake {
+      position: fixed;
+      top: -20px;
+      color: #d4af37;
+      opacity: 0.25;
+      pointer-events: none;
+      z-index: 0;
+      animation: fall linear infinite;
+    }
+
+    @keyframes fall {
+      0% { transform: translateY(-20px) rotate(0deg); }
+      100% { transform: translateY(105vh) rotate(360deg); }
+    }
+
+    /* Effet de carte cadeau retournable */
+    .reveal-glow {
+      box-shadow: 0 10px 40px -10px rgba(212, 175, 55, 0.45);
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f3efe6;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d4c8b4;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col selection:bg-cranberry-200 selection:text-cranberry-900">
+
+  <!-- Flocons décoratifs subtils -->
+  <div id="snow-container" aria-hidden="true"></div>
+
+  <!-- Notification Toast (remplace alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- En-tête festif -->
+  <header class="relative z-10 bg-gradient-to-r from-cranberry-900 via-cranberry-800 to-pine-900 text-white shadow-lg border-b-4 border-gold-400">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <button onclick="switchMainView('participant')" class="flex items-center gap-3.5 text-left group cursor-pointer">
+          <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/10 backdrop-blur-sm border border-gold-300/40 flex items-center justify-center shadow-inner shrink-0 group-hover:scale-105 transition">
+            <i data-lucide="gift" class="w-6 h-6 sm:w-7 sm:h-7 text-gold-300"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-widest text-gold-300">Secret Santa</span>
+              <span class="inline-block w-1.5 h-1.5 rounded-full bg-gold-400"></span>
+              <span id="header-year" class="text-[11px] font-medium text-cranberry-100">2026</span>
+            </div>
+            <h1 id="header-title" class="font-serif text-xl sm:text-2xl font-bold tracking-tight text-white">
+              Secret Santa de Noël
+            </h1>
+          </div>
+        </button>
+
+        <!-- Navigation affichée UNIQUEMENT sur la route #admin -->
+        <div id="header-nav-buttons" class="hidden flex items-center gap-2">
+          <button id="nav-btn-participant" onclick="switchMainView('participant')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition cursor-pointer">
+            <i data-lucide="key-round" class="w-4 h-4 text-gold-300"></i>
+            <span>Aperçu Portail Code</span>
+          </button>
+          <button id="nav-btn-organizer" onclick="switchMainView('organizer')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-cranberry-900 shadow-sm transition cursor-pointer">
+            <i data-lucide="settings" class="w-4 h-4 text-cranberry-700"></i>
+            <span>Espace Organisateur</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- VUE 1 (PAR DÉFAUT) : PORTAIL PARTICIPANT (SAISIE DU CODE SECRET)        -->
+  <!-- ======================================================================= -->
+  <main id="participant-portal-view" class="relative z-10 flex-1 max-w-lg mx-auto w-full px-4 py-10 sm:py-14 flex flex-col justify-center">
+    <div class="bg-white rounded-3xl shadow-xl border-2 border-gold-300/70 overflow-hidden">
+      <!-- Bandeau supérieur festif -->
+      <div class="bg-gradient-to-br from-pine-900 via-pine-800 to-pine-900 px-6 py-8 text-center text-white relative">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gold-400/15 border border-gold-300/40 flex items-center justify-center shadow-inner">
+          <i data-lucide="key-round" class="w-8 h-8 text-gold-300"></i>
+        </div>
+        <p id="portal-event-badge" class="text-gold-300 text-xs uppercase tracking-widest font-semibold mb-1.5">Tirage au sort</p>
+        <h2 class="font-serif text-2xl sm:text-3xl font-bold tracking-tight">Découvre ton tirage</h2>
+        <p class="text-pine-100 text-sm mt-2 max-w-sm mx-auto">
+          Saisis le code secret qui t'a été remis pour révéler à qui tu offres un cadeau.
+        </p>
+      </div>
+
+      <div class="p-6 sm:p-8">
+        <!-- Formulaire de saisie du code -->
+        <form id="code-lookup-form" class="space-y-4">
+          <div>
+            <label for="secret-code-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 text-center">
+              Ton code secret personnel
+            </label>
+            <input type="text" id="secret-code-input" placeholder="Ex: SAPIN-42" autocomplete="off" spellcheck="false"
+              class="w-full px-4 py-4 rounded-2xl bg-stone-50 border-2 border-stone-200 focus:bg-white focus:border-cranberry-600 focus:ring-4 focus:ring-cranberry-600/10 outline-none text-center font-mono text-xl sm:text-2xl font-bold uppercase tracking-widest text-slate-800 placeholder:text-slate-300 placeholder:font-normal placeholder:tracking-normal transition" />
+          </div>
+
+          <div id="code-error-msg" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm text-center font-medium">
+            Code introuvable. Vérifie l'orthographe ou demande le lien complet à l'organisateur.
+          </div>
+
+          <button type="submit"
+            class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-cranberry-700 via-cranberry-600 to-cranberry-700 hover:from-cranberry-800 hover:to-cranberry-800 text-white font-bold text-base sm:text-lg shadow-lg shadow-cranberry-700/25 flex items-center justify-center gap-2.5 transition transform active:scale-[0.99] cursor-pointer">
+            <i data-lucide="gift" class="w-5 h-5 text-gold-300"></i>
+            <span>Découvrir mon tirage</span>
+          </button>
+        </form>
+
+        <!-- Résultat révélé immédiatement après validation du code -->
+        <div id="portal-result-card" class="hidden space-y-6 text-center">
+          <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-pine-50 border border-pine-200 text-pine-800 text-xs font-semibold">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-pine-600"></i>
+            <span>Bonjour <strong id="portal-giver-name">...</strong> !</span>
+          </div>
+
+          <div class="p-6 sm:p-7 rounded-2xl bg-gradient-to-b from-gold-50 to-cream border-2 border-gold-400 reveal-glow">
+            <p class="text-xs uppercase tracking-widest font-bold text-gold-600 mb-2">Tu offres un cadeau à</p>
+            <div id="portal-receiver-name" class="font-serif text-3xl sm:text-4xl font-bold text-cranberry-800 my-2">
+              ...
+            </div>
+            <div id="portal-receiver-wish-box" class="hidden mt-4 pt-4 border-t border-gold-300/60">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Ses idées cadeaux :</p>
+              <p id="portal-receiver-wish" class="text-sm text-slate-700 italic font-medium bg-white/90 py-2.5 px-3.5 rounded-xl border border-gold-200 whitespace-pre-line"></p>
+            </div>
+            <div id="portal-receiver-no-wish" class="hidden mt-4 pt-3 border-t border-gold-300/40">
+              <p class="text-xs text-slate-400 italic">Cette personne n'a pas encore renseigné d'idées cadeaux.</p>
+            </div>
+          </div>
+
+          <!-- Espace personnel du participant : saisir ses propres idées cadeaux -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-pine-50/70 border border-pine-200 text-left space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <label for="portal-my-wish-input" class="text-xs font-bold uppercase tracking-wider text-pine-900 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4 text-gold-500"></i>
+                <span>Mes idées cadeaux (pour mon Père Noël)</span>
+              </label>
+            </div>
+            <textarea id="portal-my-wish-input" rows="2" maxlength="160"
+              placeholder="Note ici tes envies, tailles, couleurs préférées ou ce que tu aimes..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-pine-200 focus:border-pine-600 focus:ring-2 focus:ring-pine-600/15 outline-none text-sm text-slate-800 placeholder:text-slate-400 transition resize-none"></textarea>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <button type="button" onclick="saveParticipantOwnWish()"
+                class="flex-1 py-2.5 px-3.5 rounded-xl bg-pine-700 hover:bg-pine-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                <i data-lucide="check" class="w-4 h-4"></i>
+                <span>Enregistrer mes envies</span>
+              </button>
+              <button type="button" id="btn-copy-updated-link" onclick="copyUpdatedPortalUrl()"
+                class="hidden py-2.5 px-3.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-pine-950 text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                <span>Copier le lien à jour</span>
+              </button>
+            </div>
+            <p id="portal-wish-sync-status" class="text-[11px] text-pine-800 leading-relaxed flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3 h-3 text-pine-600 shrink-0"></i>
+              <span>Synchronisation automatique activée : ton Secret Santa verra tes envies dès qu'il consultera son tirage.</span>
+            </p>
+          </div>
+
+          <div id="portal-event-meta" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left text-sm">
+            <!-- Budget & Date si renseignés -->
+          </div>
+
+          <button onclick="resetPortalLookup()"
+            class="w-full py-3 px-4 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+            <i data-lucide="eye-off" class="w-4 h-4"></i>
+            <span>Refermer et tester un autre code</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- VUE 2 : ESPACE ORGANISATEUR (ROUTE #admin)                              -->
+  <!-- ======================================================================= -->
+  <main id="organizer-view" class="hidden relative z-10 flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Barre d'actions rapides de l'organisateur -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white/80 backdrop-blur-xs px-4 py-3 rounded-2xl border border-stone-200/80">
+      <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
+        <i data-lucide="shield-check" class="w-4 h-4 text-pine-700 shrink-0"></i>
+        <span>Espace privé (<code class="text-xs bg-stone-100 px-1.5 py-0.5 rounded font-mono text-cranberry-800">#admin</code>) invisible pour les participants.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="copyAdminUrl()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-pine-50 hover:bg-pine-100 text-pine-800 border border-pine-200 transition cursor-pointer">
+          <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+          <span>Copier mon lien Admin</span>
+        </button>
+        <button onclick="loadSampleData()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold-50 hover:bg-gold-100 text-gold-700 border border-gold-300 transition cursor-pointer">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Charger exemple famille</span>
+        </button>
+        <button onclick="openResetModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-red-50 text-slate-600 hover:text-cranberry-700 border border-stone-200 transition cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Réinitialiser</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barre d'informations de l'événement -->
+    <section class="bg-white rounded-2xl shadow-sm border border-stone-200/80 p-4 sm:p-6">
+      <div class="flex items-center gap-2 mb-4">
+        <i data-lucide="calendar-heart" class="w-5 h-5 text-cranberry-700"></i>
+        <h2 class="font-serif text-lg font-bold text-slate-800">Détails de l'événement</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label for="event-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Nom de l'événement</label>
+          <input type="text" id="event-name" placeholder="Ex: Noël en famille 2026"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:bg-white focus:border-cranberry-600 focus:ring-2 focus:ring-cranberry-600/15 outline-none text-sm font-medium transition" />
+        </div>
+        <div>
+          <label for="event-budget" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Budget conseillé</label>
+          <input type="text" id="event-budget" placeholder="Ex: 25 €"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:bg-white focus:border-cranberry-600 focus:ring-2 focus:ring-cranberry-600/15 outline-none text-sm font-medium transition" />
+        </div>
+        <div>
+          <label for="event-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Date de l'échange</label>
+          <input type="text" id="event-date" placeholder="Ex: 24 décembre au soir"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:bg-white focus:border-cranberry-600 focus:ring-2 focus:ring-cranberry-600/15 outline-none text-sm font-medium transition" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Grille principale : Participants & Exclusions -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- COLONNE GAUCHE : PARTICIPANTS (7 cols) -->
+      <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-stone-200/80 p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-pine-100 text-pine-700 flex items-center justify-center">
+              <i data-lucide="users" class="w-4 h-4"></i>
+            </div>
+            <h2 class="font-serif text-lg sm:text-xl font-bold text-slate-800">Participants</h2>
+          </div>
+          <span id="participant-count" class="px-3 py-1 rounded-full text-xs font-bold bg-pine-50 text-pine-800 border border-pine-200">
+            0 participant
+          </span>
+        </div>
+
+        <!-- Formulaire d'ajout -->
+        <form id="add-participant-form" class="flex flex-col sm:flex-row gap-2.5 mb-5">
+        <!-- Formulaire d'ajout (prénom uniquement, chacun mettra ses propres idées) -->
+        <form id="add-participant-form" class="flex flex-col sm:flex-row gap-2.5 mb-5">
+          <input type="text" id="input-name" placeholder="Prénom du participant (ex: Sophie)" required maxlength="30"
+            class="flex-1 px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:bg-white focus:border-pine-600 focus:ring-2 focus:ring-pine-600/15 outline-none text-sm transition" />
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl bg-pine-700 hover:bg-pine-800 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-1.5 transition shrink-0 cursor-pointer">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Ajouter</span>
+          </button>
+        </form>
+
+        <!-- Liste des participants -->
+        <div id="participants-list" class="space-y-2 max-h-[340px] overflow-y-auto pr-1 flex-1">
+          <!-- Généré dynamiquement -->
+        </div>
+      </section>
+
+      <!-- COLONNE DROITE : EXCLUSIONS / RESTRICTIONS (5 cols) -->
+      <section class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-stone-200/80 p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-cranberry-100 text-cranberry-700 flex items-center justify-center">
+              <i data-lucide="shield-ban" class="w-4 h-4"></i>
+            </div>
+            <h2 class="font-serif text-lg sm:text-xl font-bold text-slate-800">Liens & Exclusions</h2>
+          </div>
+          <span id="exclusion-count" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cranberry-50 text-cranberry-800 border border-cranberry-200">
+            0 règle
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+          Définissez qui ne peut pas offrir à qui (couples, parents/enfants, foyers).
+        </p>
+
+        <!-- Onglets de mode de configuration des liens -->
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-stone-100 border border-stone-200/70 mb-4 text-xs font-semibold">
+          <button type="button" id="excl-tab-person" onclick="switchExclusionMode('person')"
+            class="py-1.5 px-2 rounded-lg bg-white text-cranberry-800 shadow-2xs transition cursor-pointer">
+            Par personne
+          </button>
+          <button type="button" id="excl-tab-group" onclick="switchExclusionMode('group')"
+            class="py-1.5 px-2 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            Par foyer
+          </button>
+          <button type="button" id="excl-tab-matrix" onclick="switchExclusionMode('matrix')"
+            class="py-1.5 px-2 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            Grille
+          </button>
+        </div>
+
+        <!-- MODE 1 : PAR PERSONNE (Cliquer sur les personnes interdites) -->
+        <div id="excl-panel-person" class="bg-stone-50 p-3.5 rounded-xl border border-stone-200/80 space-y-3 mb-4">
+          <div class="flex items-center justify-between gap-2">
+            <label for="excl-focus-person" class="text-[11px] font-bold uppercase text-slate-500 shrink-0">Pour :</label>
+            <select id="excl-focus-person" onchange="renderExclusionChips()"
+              class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-sm font-semibold text-slate-800 outline-none focus:border-cranberry-600">
+              <option value="">Choisir un participant...</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-slate-500">Cliquez sur les personnes à bloquer :</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="check-mutual" checked class="w-3.5 h-3.5 rounded text-cranberry-700 focus:ring-cranberry-600 border-stone-300" />
+              <span class="text-[11px] font-semibold text-slate-700">Réciproque (⇄)</span>
+            </label>
+          </div>
+
+          <div id="excl-person-chips" class="flex flex-wrap gap-1.5 pt-1">
+            <!-- Pastilles cliquables générées dynamiquement -->
+          </div>
+        </div>
+
+        <!-- MODE 2 : PAR GROUPE / FOYER (Bloquer toute une famille d'un coup) -->
+        <div id="excl-panel-group" class="hidden bg-stone-50 p-3.5 rounded-xl border border-stone-200/80 space-y-3 mb-4">
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            Sélectionnez les membres d'un même foyer ou couple pour qu'<strong>aucun d'entre eux</strong> ne tire un autre membre de ce groupe :
+          </p>
+          <div id="excl-group-chips" class="flex flex-wrap gap-1.5">
+            <!-- Pastilles multi-sélection -->
+          </div>
+          <button type="button" onclick="applyGroupExclusion()"
+            class="w-full py-2 px-3 rounded-xl bg-cranberry-700 hover:bg-cranberry-800 text-white text-xs font-semibold shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="users-round" class="w-3.5 h-3.5"></i>
+            <span>Bloquer tout ce groupe entre eux</span>
+          </button>
+        </div>
+
+        <!-- MODE 3 : GRILLE / MATRICE VISUELLE -->
+        <div id="excl-panel-matrix" class="hidden bg-stone-50 p-3 rounded-xl border border-stone-200/80 mb-4 overflow-x-auto">
+          <p class="text-[11px] text-slate-500 mb-2">
+            Ligne = <strong>Donneur</strong> • Colonne = <strong>Receveur</strong>. Cliquez sur une case pour bloquer (<span class="text-cranberry-700 font-bold">✕</span>) ou autoriser (<span class="text-pine-700 font-bold">✓</span>).
+          </p>
+          <div id="excl-matrix-container" class="max-h-[220px] overflow-auto">
+            <!-- Tableau généré dynamiquement -->
+          </div>
+        </div>
+
+        <!-- Liste récapitulative des exclusions actives -->
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Règles actives</span>
+          <button type="button" id="btn-clear-exclusions" onclick="clearAllExclusions()" class="hidden text-[11px] text-cranberry-700 hover:underline font-medium cursor-pointer">
+            Tout effacer
+          </button>
+        </div>
+        <div id="exclusions-list" class="flex flex-wrap gap-1.5 content-start max-h-[170px] overflow-y-auto pr-1 flex-1">
+          <!-- Généré dynamiquement -->
+        </div>
+      </section>
+    </div>
+
+    <!-- Zone d'alerte erreur d'algorithme -->
+    <div id="draw-error-box" class="hidden rounded-2xl bg-red-50 border-2 border-red-200 p-4 sm:p-5 text-red-900 flex items-start gap-3.5 shadow-sm">
+      <div class="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h3 class="font-bold text-sm sm:text-base text-red-800">Tirage impossible avec ces règles</h3>
+        <p id="draw-error-text" class="text-xs sm:text-sm text-red-700 mt-1 leading-relaxed"></p>
+      </div>
+    </div>
+
+    <!-- Bouton d'action principal : Lancer le tirage -->
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+      <button id="btn-draw" onclick="performDraw()"
+        class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-cranberry-700 via-cranberry-600 to-cranberry-700 hover:from-cranberry-800 hover:to-cranberry-800 text-white font-bold text-base sm:text-lg shadow-xl shadow-cranberry-800/20 border border-gold-400/40 flex items-center justify-center gap-3 transition transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
+        <i data-lucide="wand-2" class="w-5 h-5 text-gold-300"></i>
+        <span id="btn-draw-label">Générer le tirage & les codes secrets</span>
+      </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION CODES SECRETS GÉNÉRÉS (Une fois le tirage effectué)           -->
+    <!-- ===================================================================== -->
+    <section id="results-section" class="hidden pt-4 space-y-6">
+      <div class="bg-white rounded-3xl shadow-md border-2 border-gold-300/70 overflow-hidden">
+        <!-- Bannière résultats -->
+        <div class="bg-gradient-to-r from-pine-900 via-pine-800 to-pine-900 px-6 py-5 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gold-400/40">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gold-400/20 border border-gold-300/40 flex items-center justify-center shrink-0">
+              <i data-lucide="key-round" class="w-6 h-6 text-gold-300"></i>
+            </div>
+            <div>
+              <h2 class="font-serif text-xl sm:text-2xl font-bold">Codes secrets générés !</h2>
+              <p class="text-xs sm:text-sm text-pine-100">Distribuez à chacun son code personnel pour qu'il le saisisse sur la page d'accueil.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="switchMainView('participant')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold-400 hover:bg-gold-300 text-pine-950 text-xs font-bold shadow-sm transition cursor-pointer">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              <span>Tester sur l'accueil</span>
+            </button>
+            <button onclick="performDraw(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-gold-200 border border-white/15 transition cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Nouveau tirage</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- Encadré explicatif Lien du tirage + Codes -->
+          <div class="bg-gold-50/90 border border-gold-300 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-start gap-3">
+              <i data-lucide="share-2" class="w-5 h-5 text-gold-600 shrink-0 mt-0.5"></i>
+              <div class="text-xs sm:text-sm text-slate-700 space-y-1">
+                <p class="font-bold text-slate-900">Comment partager avec les participants à distance ?</p>
+                <p>
+                  Pour que les participants puissent entrer leur code depuis <strong>leur propre téléphone ou ordinateur</strong>, envoyez-leur le <strong>lien de cet événement</strong> accompagné de leur <strong>code secret</strong> (le bouton <em>"Copier l'invitation"</em> inclut les deux automatiquement !).
+                </p>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2 pt-1">
+              <input type="text" id="event-share-url" readonly
+                class="flex-1 px-3 py-2 rounded-xl bg-white border border-gold-300 text-xs font-mono text-slate-600 outline-none" />
+              <button onclick="copyEventBaseUrl()"
+                class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition cursor-pointer">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Copier le lien du portail</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Barre d'outils : Copier tous les codes / Afficher ou masquer les cibles -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <h3 class="font-serif text-lg font-bold text-slate-800">Liste des codes par participant</h3>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="copyAllCodesSummary()"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                <i data-lucide="list-checks" class="w-4 h-4"></i>
+                <span>Copier la liste des codes</span>
+              </button>
+              <button id="toggle-spoilers-btn" onclick="toggleOrganizerSpoilers()"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cranberry-50 hover:bg-cranberry-100 text-cranberry-800 border border-cranberry-200 text-xs font-semibold transition cursor-pointer">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+                <span>Révéler qui tire qui (Spoiler)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Grille des cartes participants avec leur Code Secret -->
+          <div id="codes-cards-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <!-- Généré dynamiquement -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODALE CODE PIN ORGANISATEUR (VÉRIFICATION OU CRÉATION) -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center gap-3 text-pine-800">
+        <div class="w-10 h-10 rounded-xl bg-pine-100 flex items-center justify-center shrink-0">
+          <i data-lucide="lock" class="w-5 h-5 text-pine-700"></i>
+        </div>
+        <div>
+          <h3 id="pin-modal-title" class="font-serif text-lg font-bold text-slate-800">Accès Organisateur</h3>
+          <p id="pin-modal-subtitle" class="text-xs text-slate-500">Entrez votre code PIN pour déverrouiller</p>
+        </div>
+      </div>
+
+      <form id="pin-modal-form" class="space-y-3">
+        <input type="password" id="pin-modal-input" inputmode="numeric" maxlength="8" placeholder="Ex: 1234"
+          class="w-full px-4 py-3 rounded-xl bg-stone-50 border-2 border-stone-200 focus:bg-white focus:border-pine-600 outline-none text-center font-mono text-xl font-bold tracking-widest" />
+        <p id="pin-modal-error" class="hidden text-xs text-red-600 text-center font-medium">Code PIN incorrect.</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closePinModal()" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-sm font-semibold cursor-pointer">Annuler</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-pine-700 hover:bg-pine-800 text-white text-sm font-semibold cursor-pointer">Valider</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE DE CONFIRMATION DE RÉINITIALISATION -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center gap-3 text-cranberry-700">
+        <i data-lucide="alert-circle" class="w-6 h-6"></i>
+        <h3 class="font-serif text-lg font-bold text-slate-800">Tout effacer ?</h3>
+      </div>
+      <p class="text-sm text-slate-600">
+        Cela supprimera tous les participants, les règles d'exclusion et le tirage en cours.
+      </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-sm font-semibold cursor-pointer">Annuler</button>
+        <button onclick="confirmResetAll()" class="px-4 py-2 rounded-xl bg-cranberry-700 hover:bg-cranberry-800 text-white text-sm font-semibold cursor-pointer">Oui, effacer</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="relative z-10 text-center py-6 text-xs text-slate-400">
+    <p>Secret Santa • Tirage garanti 100% conforme à vos règles d'exclusion</p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // ÉTAT DE L'APPLICATION & PERSISTANCE
+    // =========================================================================
+    const STORAGE_KEY = 'secret_santa_codes_v2';
+
+    const FESTIVE_WORDS = [
+      'SAPIN', 'RENNE', 'LUTIN', 'NEIGE', 'ETOILE', 'CADEAU',
+      'FLOCON', 'HOUX', 'CLOCHE', 'TRAINEAU', 'BOUGIE', 'HIVER',
+      'NOEL', 'MAGIE', 'GIVRE', 'ANGELOT', 'PRALINE', 'CANELLE'
+    ];
+
+    let state = {
+      roomId: '',        // Identifiant unique de la salle pour la synchronisation temps réel
+      eventName: 'Secret Santa de Noël 2026',
+      budget: '20 €',
+      eventDate: '25 décembre',
+      adminPin: '',      // Code PIN optionnel pour verrouiller l'accès organisateur
+      participants: [], // { id, name, wish }
+      exclusions: [],   // { id, fromId, toId }
+      assignments: null, // { [giverId]: receiverId }
+      codes: {}          // { [giverId]: "SAPIN-42" }
+    };
+
+    let showSpoilersInAdmin = false;
+    let currentExclusionMode = 'person'; // 'person' | 'group' | 'matrix'
+    let selectedGroupIds = new Set();
+    let currentLoggedGiverId = null;
+    let isAdminRoute = false; // Vrai uniquement si l'URL contient #admin
+
+    // =========================================================================
+    // INITIALISATION
+    // =========================================================================
+    function createSnowflakes() {
+      const container = document.getElementById('snow-container');
+      if (!container) return;
+      const symbols = ['❄', '❅', '❆', '•'];
+      for (let i = 0; i < 22; i++) {
+        const flake = document.createElement('div');
+        flake.className = 'snowflake';
+        flake.textContent = symbols[i % symbols.length];
+        flake.style.left = `${Math.random() * 100}vw`;
+        flake.style.fontSize = `${10 + Math.random() * 14}px`;
+        flake.style.animationDuration = `${10 + Math.random() * 18}s`;
+        flake.style.animationDelay = `${-Math.random() * 20}s`;
+        container.appendChild(flake);
+      }
+    }
+
+    function saveState() {
+      if (!isAdminRoute) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Impossible de sauvegarder dans localStorage', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+        }
+      } catch (e) {
+        console.warn('Impossible de charger depuis localStorage', e);
+      }
+      const nameInput = document.getElementById('event-name');
+      const budgetInput = document.getElementById('event-budget');
+      const dateInput = document.getElementById('event-date');
+      if (nameInput) nameInput.value = state.eventName || '';
+      if (budgetInput) budgetInput.value = state.budget || '';
+      if (dateInput) dateInput.value = state.eventDate || '';
+      updateHeaderTitle();
+    }
+
+    function bindEventInputs() {
+      const nameInput = document.getElementById('event-name');
+      const budgetInput = document.getElementById('event-budget');
+      const dateInput = document.getElementById('event-date');
+      const addForm = document.getElementById('add-participant-form');
+
+      if (nameInput) {
+        nameInput.addEventListener('input', (e) => {
+          state.eventName = e.target.value;
+          updateHeaderTitle();
+          saveState();
+          if (state.assignments) {
+            syncUrlHashWithCurrentDraw();
+            updateShareUrlField();
+          }
+        });
+      }
+      if (budgetInput) {
+        budgetInput.addEventListener('input', (e) => {
+          state.budget = e.target.value;
+          saveState();
+          if (state.assignments) {
+            syncUrlHashWithCurrentDraw();
+            updateShareUrlField();
+          }
+        });
+      }
+      if (dateInput) {
+        dateInput.addEventListener('input', (e) => {
+          state.eventDate = e.target.value;
+          saveState();
+          if (state.assignments) {
+            syncUrlHashWithCurrentDraw();
+            updateShareUrlField();
+          }
+        });
+      }
+      if (addForm) {
+        addForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          addParticipant();
+        });
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      createSnowflakes();
+      lucide.createIcons();
+
+      // Initialiser la synchronisation cloud temps réel si disponible
+      if (window.CloudSync) {
+        await window.CloudSync.init();
+      }
+
+      const hash = window.location.hash || '';
+      isAdminRoute = (hash === '#admin' || hash.startsWith('#admin&'));
+
+      if (isAdminRoute) {
+        // Route #admin : charger l'espace organisateur complet
+        loadState();
+        document.getElementById('header-nav-buttons').classList.remove('hidden');
+        bindEventInputs();
+        bindCodeLookupForm();
+        renderAll();
+        switchMainView('organizer');
+
+        if (state.roomId && window.CloudSync?.enabled) {
+          startCloudSyncListener(state.roomId);
+        }
+      } else {
+        // Route par défaut ou #tirage=... : mode 100% participant sans aucun accès admin
+        if (hash.startsWith('#tirage=')) {
+          loadDrawFromUrlHash(hash.substring(8));
+        } else {
+          loadState();
+        }
+        updateHeaderTitle();
+        bindCodeLookupForm();
+        switchMainView('participant');
+
+        if (state.roomId && window.CloudSync?.enabled) {
+          startCloudSyncListener(state.roomId);
+        }
+      }
+    });
+
+    function startCloudSyncListener(roomId) {
+      if (!window.CloudSync || !window.CloudSync.enabled || !roomId) return;
+
+      window.CloudSync.listenRoom(roomId, (cloudData) => {
+        if (!cloudData) return;
+
+        // Mettre à jour les détails de l'événement et les envies des participants en direct
+        if (cloudData.eventName) state.eventName = cloudData.eventName;
+        if (cloudData.budget !== undefined) state.budget = cloudData.budget;
+        if (cloudData.eventDate !== undefined) state.eventDate = cloudData.eventDate;
+        if (cloudData.assignments) state.assignments = cloudData.assignments;
+        if (cloudData.codes) state.codes = cloudData.codes;
+
+        if (Array.isArray(cloudData.participants)) {
+          // Fusionner proprement les souhaits mis à jour
+          cloudData.participants.forEach(cp => {
+            const localP = state.participants.find(p => p.id === cp.id || p.name === cp.name);
+            if (localP) {
+              localP.wish = cp.wish || '';
+            } else {
+              state.participants.push(cp);
+            }
+          });
+        }
+
+        updateHeaderTitle();
+
+        if (isAdminRoute) {
+          saveState();
+          renderParticipants();
+        }
+
+        // Si un participant est actuellement connecté sur sa carte résultat, rafraîchir les envies de sa cible en direct !
+        if (currentLoggedGiverId && state.assignments && state.assignments[currentLoggedGiverId]) {
+          const receiverId = state.assignments[currentLoggedGiverId];
+          const receiver = state.participants.find(p => p.id === receiverId);
+          if (receiver) {
+            refreshDisplayedReceiverWish(receiver);
+          }
+        }
+      });
+    }
+
+    function refreshDisplayedReceiverWish(receiver) {
+      const wishBox = document.getElementById('portal-receiver-wish-box');
+      const noWishBox = document.getElementById('portal-receiver-no-wish');
+      const wishText = document.getElementById('portal-receiver-wish');
+      if (!wishBox || !noWishBox || !wishText) return;
+
+      if (receiver.wish && receiver.wish.trim()) {
+        wishText.textContent = receiver.wish;
+        wishBox.classList.remove('hidden');
+        noWishBox.classList.add('hidden');
+      } else {
+        wishBox.classList.add('hidden');
+        noWishBox.classList.remove('hidden');
+      }
+    }
+
+    // Écouter les changements manuels de #hash dans la barre d'adresse
+    window.addEventListener('hashchange', () => {
+      const hash = window.location.hash || '';
+      if (hash === '#admin' || hash.startsWith('#admin&')) {
+        isAdminRoute = true;
+        loadState();
+        document.getElementById('header-nav-buttons').classList.remove('hidden');
+        bindEventInputs();
+        renderAll();
+        switchMainView('organizer');
+      }
+    });
+
+    function copyAdminUrl() {
+      const baseUrl = window.location.href.split('#')[0];
+      copyToClipboard(`${baseUrl}#admin`, 'Lien Admin (#admin) copié ! Gardez-le en favori.');
+    }
+
+    function updateHeaderTitle() {
+      const title = state.eventName.trim() || 'Secret Santa de Noël';
+      document.getElementById('header-title').textContent = title;
+      const badge = document.getElementById('portal-event-badge');
+      if (badge) badge.textContent = title;
+    }
+
+    function switchMainView(view) {
+      if (view === 'organizer' && !isAdminRoute) {
+        return;
+      }
+      const portalView = document.getElementById('participant-portal-view');
+      const orgView = document.getElementById('organizer-view');
+      const btnPart = document.getElementById('nav-btn-participant');
+      const btnOrg = document.getElementById('nav-btn-organizer');
+
+      if (view === 'participant') {
+        portalView.classList.remove('hidden');
+        orgView.classList.add('hidden');
+
+        if (isAdminRoute) {
+          btnPart.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-cranberry-900 shadow-sm transition cursor-pointer';
+          btnOrg.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition cursor-pointer';
+        }
+      } else {
+        portalView.classList.add('hidden');
+        orgView.classList.remove('hidden');
+
+        btnOrg.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-cranberry-900 shadow-sm transition cursor-pointer';
+        btnPart.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition cursor-pointer';
+      }
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // PORTAIL PARTICIPANT : VÉRIFICATION DU CODE SECRET
+    // =========================================================================
+    function bindCodeLookupForm() {
+      const form = document.getElementById('code-lookup-form');
+      const input = document.getElementById('secret-code-input');
+
+      input.addEventListener('input', () => {
+        document.getElementById('code-error-msg').classList.add('hidden');
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        lookupSecretCode();
+      });
+    }
+
+    function normalizeCode(raw) {
+      return String(raw || '')
+        .trim()
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, '-');
+    }
+
+    function lookupSecretCode() {
+      const input = document.getElementById('secret-code-input');
+      const errorMsg = document.getElementById('code-error-msg');
+      const entered = normalizeCode(input.value);
+
+      if (!entered) {
+        input.focus();
+        return;
+      }
+
+      if (!state.assignments || !state.codes) {
+        errorMsg.textContent = 'Aucun tirage n’est chargé sur cette page. Utilise le lien fourni par l’organisateur.';
+        errorMsg.classList.remove('hidden');
+        return;
+      }
+
+      // Rechercher le participant correspondant au code saisi
+      let matchedGiverId = null;
+      for (const [giverId, code] of Object.entries(state.codes)) {
+        if (normalizeCode(code) === entered) {
+          matchedGiverId = giverId;
+          break;
+        }
+      }
+
+      if (!matchedGiverId || !state.assignments[matchedGiverId]) {
+        errorMsg.textContent = 'Code incorrect ou inconnu. Vérifie les lettres et les chiffres (ex: SAPIN-42).';
+        errorMsg.classList.remove('hidden');
+        input.select();
+        return;
+      }
+
+      const giver = state.participants.find(p => p.id === matchedGiverId);
+      const receiverId = state.assignments[matchedGiverId];
+      const receiver = state.participants.find(p => p.id === receiverId);
+
+      if (!giver || !receiver) {
+        errorMsg.classList.remove('hidden');
+        return;
+      }
+
+      // Afficher immédiatement le résultat
+      currentLoggedGiverId = matchedGiverId;
+      document.getElementById('portal-giver-name').textContent = giver.name;
+      document.getElementById('portal-receiver-name').textContent = receiver.name;
+
+      // Afficher les idées cadeaux de la personne tirée au sort
+      refreshDisplayedReceiverWish(receiver);
+
+      // Pré-remplir le champ d'idées cadeaux personnelles du participant connecté
+      const myWishInput = document.getElementById('portal-my-wish-input');
+      myWishInput.value = giver.wish || '';
+      document.getElementById('btn-copy-updated-link').classList.add('hidden');
+
+      const syncStatusEl = document.getElementById('portal-wish-sync-status');
+      if (window.CloudSync?.enabled && state.roomId) {
+        syncStatusEl.innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5 text-pine-700 shrink-0"></i><span>Synchronisation automatique activée : ton Secret Santa verra tes envies en direct !</span>`;
+      } else {
+        syncStatusEl.innerHTML = `<i data-lucide="info" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i><span>Mode hors-ligne : clique sur « Copier le lien à jour » après sauvegarde pour partager tes envies.</span>`;
+      }
+
+      const metaEl = document.getElementById('portal-event-meta');
+      let metaHtml = '';
+      if (state.budget) {
+        metaHtml += `
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200">
+            <span class="text-[11px] uppercase font-bold text-slate-400 block">Budget conseillé</span>
+            <span class="font-semibold text-slate-800">${escapeHtml(state.budget)}</span>
+          </div>`;
+      }
+      if (state.eventDate) {
+        metaHtml += `
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200">
+            <span class="text-[11px] uppercase font-bold text-slate-400 block">Date de l'échange</span>
+            <span class="font-semibold text-slate-800">${escapeHtml(state.eventDate)}</span>
+          </div>`;
+      }
+      metaEl.innerHTML = metaHtml;
+
+      document.getElementById('code-lookup-form').classList.add('hidden');
+      document.getElementById('portal-result-card').classList.remove('hidden');
+
+      fireConfetti();
+      lucide.createIcons();
+    }
+
+    function resetPortalLookup() {
+      currentLoggedGiverId = null;
+      const input = document.getElementById('secret-code-input');
+      input.value = '';
+      document.getElementById('code-error-msg').classList.add('hidden');
+      document.getElementById('portal-result-card').classList.add('hidden');
+      document.getElementById('code-lookup-form').classList.remove('hidden');
+      input.focus();
+    }
+
+    async function saveParticipantOwnWish() {
+      if (!currentLoggedGiverId) return;
+      const giver = state.participants.find(p => p.id === currentLoggedGiverId);
+      if (!giver) return;
+
+      const myWishInput = document.getElementById('portal-my-wish-input');
+      giver.wish = myWishInput.value.trim();
+
+      saveState();
+      syncUrlHashWithCurrentDraw();
+      updateShareUrlField();
+
+      // Synchronisation automatique en ligne si activée
+      if (window.CloudSync?.enabled && state.roomId) {
+        const synced = await window.CloudSync.saveRoom(state.roomId, {
+          participants: state.participants
+        });
+        if (synced) {
+          showToast('Tes idées cadeaux sont enregistrées et synchronisées automatiquement !', 'success');
+          return;
+        }
+      }
+
+      // Repli si pas de cloud
+      document.getElementById('btn-copy-updated-link').classList.remove('hidden');
+      showToast('Idées enregistrées ! Utilise le bouton pour partager le lien à jour.', 'success');
+    }
+
+    function copyUpdatedPortalUrl() {
+      const url = buildEventShareUrl();
+      copyToClipboard(url, 'Lien mis à jour copié ! Partage-le dans le groupe.');
+    }
+
+    // =========================================================================
+    // GESTION DES PARTICIPANTS
+    // =========================================================================
+    function generateId() {
+      return Math.random().toString(36).substring(2, 9);
+    }
+
+    function addParticipant() {
+      const nameEl = document.getElementById('input-name');
+      const name = nameEl.value.trim();
+
+      if (!name) return;
+
+      // Vérifier doublon de prénom (insensible à la casse)
+      const exists = state.participants.some(p => p.name.toLowerCase() === name.toLowerCase());
+      if (exists) {
+        showToast(`"${name}" est déjà dans la liste !`, 'error');
+        nameEl.focus();
+        return;
+      }
+
+      state.participants.push({
+        id: generateId(),
+        name,
+        wish: ''
+      });
+
+      // Réinitialiser un tirage précédent si la liste change
+      invalidateDraw();
+
+      nameEl.value = '';
+      nameEl.focus();
+
+      saveState();
+      renderAll();
+      showToast(`${name} a rejoint le Secret Santa !`, 'success');
+    }
+
+    function removeParticipant(id) {
+      const person = state.participants.find(p => p.id === id);
+      state.participants = state.participants.filter(p => p.id !== id);
+      selectedGroupIds.delete(id);
+      // Nettoyer les exclusions liées à ce participant
+      state.exclusions = state.exclusions.filter(ex => ex.fromId !== id && ex.toId !== id);
+      invalidateDraw();
+      saveState();
+      renderAll();
+      if (person) {
+        showToast(`${person.name} a été retiré(e).`, 'info');
+      }
+    }
+
+    function loadSampleData() {
+      state.eventName = 'Noël en Famille 2026';
+      state.budget = '25 €';
+      state.eventDate = '24 décembre au soir';
+
+      const p1 = { id: 'p1', name: 'Claire (Maman)', wish: '' };
+      const p2 = { id: 'p2', name: 'Marc (Papa)', wish: '' };
+      const p3 = { id: 'p3', name: 'Lucas (Fils)', wish: '' };
+      const p4 = { id: 'p4', name: 'Emma (Fille)', wish: '' };
+      const p5 = { id: 'p5', name: 'Sophie (Tante)', wish: '' };
+      const p6 = { id: 'p6', name: 'Thomas (Cousin)', wish: '' };
+
+      state.participants = [p1, p2, p3, p4, p5, p6];
+
+      // Exclusions d'exemple :
+      // 1. Maman <-> Fils (réciproque)
+      // 2. Maman <-> Papa (couple, réciproque)
+      state.exclusions = [
+        { id: 'e1', fromId: 'p1', toId: 'p3' },
+        { id: 'e2', fromId: 'p3', toId: 'p1' },
+        { id: 'e3', fromId: 'p1', toId: 'p2' },
+        { id: 'e4', fromId: 'p2', toId: 'p1' },
+      ];
+
+      invalidateDraw();
+      document.getElementById('event-name').value = state.eventName;
+      document.getElementById('event-budget').value = state.budget;
+      document.getElementById('event-date').value = state.eventDate;
+      updateHeaderTitle();
+
+      saveState();
+      renderAll();
+      showToast('Exemple de famille chargé avec exclusions (Mère ⇄ Fils & Couple) !', 'success');
+    }
+
+    // =========================================================================
+    // GESTION DES EXCLUSIONS (MODES PERSONNE, FOYER ET GRILLE)
+    // =========================================================================
+    function switchExclusionMode(mode) {
+      currentExclusionMode = mode;
+      const modes = ['person', 'group', 'matrix'];
+      modes.forEach(m => {
+        const tab = document.getElementById(`excl-tab-${m}`);
+        const panel = document.getElementById(`excl-panel-${m}`);
+        if (m === mode) {
+          tab.className = 'py-1.5 px-2 rounded-lg bg-white text-cranberry-800 shadow-2xs transition cursor-pointer';
+          panel.classList.remove('hidden');
+        } else {
+          tab.className = 'py-1.5 px-2 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          panel.classList.add('hidden');
+        }
+      });
+
+      if (mode === 'person') renderExclusionChips();
+      if (mode === 'group') renderGroupChips();
+      if (mode === 'matrix') renderExclusionMatrix();
+      lucide.createIcons();
+    }
+
+    function hasExclusion(fromId, toId) {
+      return state.exclusions.some(e => e.fromId === fromId && e.toId === toId);
+    }
+
+    function toggleDirectExclusion(fromId, toId, forceMutual = null) {
+      if (!fromId || !toId || fromId === toId) return;
+      const isMutual = forceMutual !== null
+        ? forceMutual
+        : document.getElementById('check-mutual').checked;
+
+      const existsForward = hasExclusion(fromId, toId);
+
+      if (existsForward) {
+        // Retirer le lien (et le lien retour si réciproque coché)
+        state.exclusions = state.exclusions.filter(e => {
+          if (e.fromId === fromId && e.toId === toId) return false;
+          if (isMutual && e.fromId === toId && e.toId === fromId) return false;
+          return true;
+        });
+      } else {
+        // Ajouter le lien
+        state.exclusions.push({ id: generateId(), fromId, toId });
+        if (isMutual && !hasExclusion(toId, fromId)) {
+          state.exclusions.push({ id: generateId(), fromId: toId, toId: fromId });
+        }
+      }
+
+      invalidateDraw();
+      saveState();
+      renderAll();
+    }
+
+    function renderExclusionChips() {
+      const focusSelect = document.getElementById('excl-focus-person');
+      const container = document.getElementById('excl-person-chips');
+      const focusId = focusSelect.value;
+
+      if (state.participants.length < 2) {
+        container.innerHTML = `<p class="text-xs text-slate-400 italic">Ajoutez au moins 2 participants pour configurer les liens.</p>`;
+        return;
+      }
+
+      if (!focusId) {
+        container.innerHTML = `<p class="text-xs text-slate-400 italic">Sélectionnez un participant ci-dessus.</p>`;
+        return;
+      }
+
+      const others = state.participants.filter(p => p.id !== focusId);
+      container.innerHTML = others.map(other => {
+        const blockedOut = hasExclusion(focusId, other.id);
+        const blockedIn = hasExclusion(other.id, focusId);
+        const isMutual = blockedOut && blockedIn;
+
+        let badgeClass = 'bg-white border-stone-200 text-slate-700 hover:border-cranberry-400';
+        let iconHtml = `<i data-lucide="check" class="w-3.5 h-3.5 text-pine-600"></i>`;
+        let suffix = '';
+
+        if (isMutual) {
+          badgeClass = 'bg-cranberry-700 border-cranberry-800 text-white shadow-2xs';
+          iconHtml = `<i data-lucide="ban" class="w-3.5 h-3.5 text-gold-300"></i>`;
+          suffix = `<span class="text-[10px] opacity-85 ml-0.5">⇄</span>`;
+        } else if (blockedOut) {
+          badgeClass = 'bg-cranberry-600 border-cranberry-700 text-white shadow-2xs';
+          iconHtml = `<i data-lucide="ban" class="w-3.5 h-3.5 text-gold-300"></i>`;
+          suffix = `<span class="text-[10px] opacity-85 ml-0.5">↛</span>`;
+        } else if (blockedIn) {
+          badgeClass = 'bg-amber-50 border-amber-300 text-amber-900';
+          iconHtml = `<i data-lucide="arrow-left" class="w-3.5 h-3.5 text-amber-600"></i>`;
+        }
+
+        return `
+          <button type="button" onclick="toggleDirectExclusion('${focusId}', '${other.id}')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${badgeClass}">
+            ${iconHtml}
+            <span>${escapeHtml(other.name)}</span>
+            ${suffix}
+          </button>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleGroupMemberSelection(id) {
+      if (selectedGroupIds.has(id)) {
+        selectedGroupIds.delete(id);
+      } else {
+        selectedGroupIds.add(id);
+      }
+      renderGroupChips();
+    }
+
+    function renderGroupChips() {
+      const container = document.getElementById('excl-group-chips');
+      if (state.participants.length < 2) {
+        container.innerHTML = `<p class="text-xs text-slate-400 italic">Ajoutez au moins 2 participants.</p>`;
+        return;
+      }
+
+      container.innerHTML = state.participants.map(p => {
+        const selected = selectedGroupIds.has(p.id);
+        const cls = selected
+          ? 'bg-pine-700 border-pine-800 text-white shadow-2xs'
+          : 'bg-white border-stone-200 text-slate-700 hover:border-pine-400';
+        return `
+          <button type="button" onclick="toggleGroupMemberSelection('${p.id}')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${cls}">
+            <i data-lucide="${selected ? 'check-square' : 'square'}" class="w-3.5 h-3.5"></i>
+            <span>${escapeHtml(p.name)}</span>
+          </button>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function applyGroupExclusion() {
+      const ids = Array.from(selectedGroupIds);
+      if (ids.length < 2) {
+        showToast('Sélectionnez au moins 2 membres du même foyer ou couple.', 'error');
+        return;
+      }
+
+      let addedCount = 0;
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = 0; j < ids.length; j++) {
+          if (i !== j && !hasExclusion(ids[i], ids[j])) {
+            state.exclusions.push({ id: generateId(), fromId: ids[i], toId: ids[j] });
+            addedCount++;
+          }
+        }
+      }
+
+      selectedGroupIds.clear();
+      invalidateDraw();
+      saveState();
+      renderAll();
+
+      if (addedCount > 0) {
+        showToast(`Foyer bloqué : ${addedCount} lien(s) interdit(s) ajouté(s) !`, 'success');
+      } else {
+        showToast('Tous les membres de ce groupe étaient déjà bloqués entre eux.', 'info');
+      }
+    }
+
+    function renderExclusionMatrix() {
+      const container = document.getElementById('excl-matrix-container');
+      const n = state.participants.length;
+      if (n < 2) {
+        container.innerHTML = `<p class="text-xs text-slate-400 italic py-2">Ajoutez au moins 2 participants pour afficher la grille.</p>`;
+        return;
+      }
+
+      const headerCells = state.participants.map(p => `
+        <th class="p-1.5 text-[10px] font-bold text-slate-600 text-center truncate max-w-[64px]" title="${escapeHtml(p.name)}">
+          ${escapeHtml(p.name.split(' ')[0])}
+        </th>
+      `).join('');
+
+      const rows = state.participants.map(giver => {
+        const cells = state.participants.map(receiver => {
+          if (giver.id === receiver.id) {
+            return `<td class="p-1 text-center bg-stone-200/60 text-slate-400 text-[10px]">—</td>`;
+          }
+          const blocked = hasExclusion(giver.id, receiver.id);
+          return `
+            <td class="p-1 text-center border border-stone-200/70">
+              <button type="button" onclick="toggleDirectExclusion('${giver.id}', '${receiver.id}', false)"
+                title="${escapeHtml(giver.name)} → ${escapeHtml(receiver.name)} : ${blocked ? 'Bloqué (cliquer pour autoriser)' : 'Autorisé (cliquer pour bloquer)'}"
+                class="w-6 h-6 rounded-md text-xs font-bold flex items-center justify-center mx-auto transition cursor-pointer ${
+                  blocked
+                    ? 'bg-cranberry-100 text-cranberry-700 hover:bg-cranberry-200'
+                    : 'bg-pine-50 text-pine-700 hover:bg-pine-100'
+                }">
+                ${blocked ? '✕' : '✓'}
+              </button>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr>
+            <th class="p-1.5 text-[11px] font-semibold text-slate-700 text-left truncate max-w-[85px] bg-white sticky left-0" title="${escapeHtml(giver.name)}">
+              ${escapeHtml(giver.name.split(' ')[0])}
+            </th>
+            ${cells}
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <table class="w-full border-collapse bg-white rounded-lg overflow-hidden">
+          <thead>
+            <tr class="bg-stone-100 border-b border-stone-200">
+              <th class="p-1.5 text-[10px] text-slate-400 text-left sticky left-0 bg-stone-100">De \ À</th>
+              ${headerCells}
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    function clearAllExclusions() {
+      state.exclusions = [];
+      invalidateDraw();
+      saveState();
+      renderAll();
+      showToast('Toutes les règles d\'exclusion ont été effacées.', 'info');
+    }
+
+    function removeExclusionPair(fromId, toId, mutual) {
+      if (mutual) {
+        state.exclusions = state.exclusions.filter(
+          e => !((e.fromId === fromId && e.toId === toId) || (e.fromId === toId && e.toId === fromId))
+        );
+      } else {
+        state.exclusions = state.exclusions.filter(
+          e => !(e.fromId === fromId && e.toId === toId)
+        );
+      }
+      invalidateDraw();
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // ALGORITHME DE TIRAGE AU SORT (BACKTRACKING AVEC HEURISTIQUE MRV)
+    // =========================================================================
+    function invalidateDraw() {
+      state.assignments = null;
+      state.codes = {};
+      showSpoilersInAdmin = false;
+      document.getElementById('results-section').classList.add('hidden');
+      document.getElementById('draw-error-box').classList.add('hidden');
+      document.getElementById('btn-draw-label').textContent = 'Générer le tirage & les codes secrets';
+    }
+
+    function generateUniqueSecretCodes(participants) {
+      const usedCodes = new Set();
+      const codesMap = {};
+      const shuffledWords = shuffleArray(FESTIVE_WORDS);
+
+      participants.forEach((p, idx) => {
+        let code = '';
+        let attempts = 0;
+        do {
+          const word = shuffledWords[(idx + attempts) % shuffledWords.length];
+          const num = Math.floor(10 + Math.random() * 90); // Nombre à 2 chiffres (10-99) facile à taper
+          code = `${word}-${num}`;
+          attempts++;
+        } while (usedCodes.has(code));
+
+        usedCodes.add(code);
+        codesMap[p.id] = code;
+      });
+
+      return codesMap;
+    }
+
+    function performDraw(isRedraw = false) {
+      const errorBox = document.getElementById('draw-error-box');
+      const errorText = document.getElementById('draw-error-text');
+      errorBox.classList.add('hidden');
+
+      const n = state.participants.length;
+      if (n < 3) {
+        errorText.textContent = 'Il faut au moins 3 participants pour organiser un Secret Santa (sinon chacun sait immédiatement qui lui offre un cadeau !).';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      // Construire la liste des receveurs valides pour chaque donneur
+      const forbiddenSet = new Set(state.exclusions.map(e => `${e.fromId}->${e.toId}`));
+      const validChoices = {};
+
+      for (const giver of state.participants) {
+        const choices = state.participants
+          .filter(receiver => receiver.id !== giver.id && !forbiddenSet.has(`${giver.id}->${receiver.id}`))
+          .map(r => r.id);
+
+        if (choices.length === 0) {
+          errorText.textContent = `${giver.name} n'a plus aucune personne valide à tirer au sort à cause des exclusions. Supprimez au moins une règle concernant ${giver.name}.`;
+          errorBox.classList.remove('hidden');
+          return;
+        }
+        validChoices[giver.id] = shuffleArray(choices);
+      }
+
+      // Ordonner les donneurs par nombre de choix croissants (heuristique MRV)
+      const orderedGivers = [...state.participants].sort(
+        (a, b) => validChoices[a.id].length - validChoices[b.id].length
+      );
+
+      const usedReceivers = new Set();
+      const result = {};
+
+      function backtrack(index) {
+        if (index === orderedGivers.length) {
+          return true;
+        }
+        const giver = orderedGivers[index];
+        const candidates = shuffleArray(validChoices[giver.id]);
+
+        for (const receiverId of candidates) {
+          if (!usedReceivers.has(receiverId)) {
+            usedReceivers.add(receiverId);
+            result[giver.id] = receiverId;
+
+            if (backtrack(index + 1)) {
+              return true;
+            }
+
+            usedReceivers.delete(receiverId);
+            delete result[giver.id];
+          }
+        }
+        return false;
+      }
+
+      const success = backtrack(0);
+
+      if (!success) {
+        errorText.textContent = 'La combinaison actuelle des exclusions crée une impasse mathématique (par exemple, trop de personnes s\'excluent mutuellement dans un même sous-groupe). Essayez de retirer une exclusion.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      // Succès : enregistrer les attributions et générer un code secret court pour chacun
+      if (!state.roomId) {
+        state.roomId = `santa_${Date.now().toString(36)}_${generateId()}`;
+      }
+      state.assignments = result;
+      state.codes = generateUniqueSecretCodes(state.participants);
+      showSpoilersInAdmin = false;
+      saveState();
+
+      // Publier le tirage dans le cloud pour la synchronisation temps réel des envies
+      if (window.CloudSync?.enabled) {
+        window.CloudSync.saveRoom(state.roomId, {
+          eventName: state.eventName,
+          budget: state.budget,
+          eventDate: state.eventDate,
+          participants: state.participants,
+          assignments: state.assignments,
+          codes: state.codes
+        });
+        startCloudSyncListener(state.roomId);
+      }
+
+      // Mettre à jour l'URL avec le tirage encodé pour que le lien soit directement partageable
+      syncUrlHashWithCurrentDraw();
+
+      renderResults();
+
+      const resultsSection = document.getElementById('results-section');
+      resultsSection.classList.remove('hidden');
+      document.getElementById('btn-draw-label').textContent = 'Relancer un nouveau tirage';
+
+      fireConfetti();
+      showToast(isRedraw ? 'Nouveau tirage et nouveaux codes générés !' : 'Tirage réussi ! Les codes secrets sont prêts.', 'success');
+
+      setTimeout(() => {
+        resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function fireConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#c8233c', '#276749', '#d4af37', '#ffffff']
+        });
+      }
+    }
+
+    // =========================================================================
+    // RENDU DE L'INTERFACE ORGANISATEUR
+    // =========================================================================
+    function renderAll() {
+      renderParticipants();
+      renderExclusionSelects();
+      renderExclusionsList();
+      if (state.assignments && Object.keys(state.codes || {}).length > 0) {
+        document.getElementById('results-section').classList.remove('hidden');
+        document.getElementById('btn-draw-label').textContent = 'Relancer un nouveau tirage';
+        renderResults();
+      }
+      lucide.createIcons();
+    }
+
+    function renderParticipants() {
+      const listEl = document.getElementById('participants-list');
+      const countEl = document.getElementById('participant-count');
+      const count = state.participants.length;
+
+      countEl.textContent = `${count} participant${count > 1 ? 's' : ''}`;
+
+      if (count === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-xl border border-dashed border-stone-200 text-slate-400 text-xs sm:text-sm">
+            Aucun participant pour le moment.<br/>Ajoutez au moins 3 personnes ou cliquez sur <strong>"Charger exemple famille"</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = state.participants.map(p => `
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-stone-50 border border-stone-200/80 hover:border-pine-300 transition">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-pine-700 text-white font-bold text-xs flex items-center justify-center shrink-0">
+              ${escapeHtml(p.name.charAt(0).toUpperCase())}
+            </div>
+            <div class="min-w-0">
+              <p class="font-semibold text-sm text-slate-800 truncate">${escapeHtml(p.name)}</p>
+              ${p.wish ? `<p class="text-xs text-pine-700 truncate"><i data-lucide="sparkles" class="w-3 h-3 inline text-gold-500 mr-1"></i>Envies renseignées</p>` : ''}
+            </div>
+          </div>
+          <button onclick="removeParticipant('${p.id}')" title="Supprimer"
+            class="p-1.5 rounded-lg text-slate-400 hover:text-cranberry-700 hover:bg-cranberry-50 transition cursor-pointer shrink-0">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function renderExclusionSelects() {
+      const focusSelect = document.getElementById('excl-focus-person');
+      const prevFocus = focusSelect.value;
+
+      if (state.participants.length === 0) {
+        focusSelect.innerHTML = `<option value="">Ajoutez des participants...</option>`;
+        renderExclusionChips();
+        renderGroupChips();
+        renderExclusionMatrix();
+        return;
+      }
+
+      focusSelect.innerHTML = state.participants
+        .map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
+        .join('');
+
+      if (state.participants.some(p => p.id === prevFocus)) {
+        focusSelect.value = prevFocus;
+      } else {
+        focusSelect.value = state.participants[0].id;
+      }
+
+      renderExclusionChips();
+      renderGroupChips();
+      renderExclusionMatrix();
+    }
+
+    function renderExclusionsList() {
+      const listEl = document.getElementById('exclusions-list');
+      const countEl = document.getElementById('exclusion-count');
+      const clearBtn = document.getElementById('btn-clear-exclusions');
+
+      // Regrouper les exclusions réciproques en une seule pastille lisible (A ⇄ B)
+      const processed = new Set();
+      const displayItems = [];
+
+      for (const ex of state.exclusions) {
+        const key = `${ex.fromId}->${ex.toId}`;
+        if (processed.has(key)) continue;
+
+        const reverseKey = `${ex.toId}->${ex.fromId}`;
+        const hasReverse = state.exclusions.some(r => r.fromId === ex.toId && r.toId === ex.fromId);
+
+        processed.add(key);
+        if (hasReverse) processed.add(reverseKey);
+
+        const personA = state.participants.find(p => p.id === ex.fromId);
+        const personB = state.participants.find(p => p.id === ex.toId);
+        if (personA && personB) {
+          displayItems.push({
+            fromId: ex.fromId,
+            toId: ex.toId,
+            nameA: personA.name,
+            nameB: personB.name,
+            mutual: hasReverse
+          });
+        }
+      }
+
+      countEl.textContent = `${displayItems.length} règle${displayItems.length > 1 ? 's' : ''}`;
+
+      if (displayItems.length === 0) {
+        if (clearBtn) clearBtn.classList.add('hidden');
+        listEl.innerHTML = `
+          <p class="text-xs text-slate-400 italic py-1">
+            Aucune exclusion définie. Tout le monde peut tirer n'importe qui.
+          </p>
+        `;
+        return;
+      }
+
+      if (clearBtn) clearBtn.classList.remove('hidden');
+
+      listEl.innerHTML = displayItems.map(item => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-cranberry-50 border border-cranberry-200 text-cranberry-900 text-xs font-medium">
+          <span>${escapeHtml(item.nameA)}</span>
+          <span class="font-bold text-cranberry-600">${item.mutual ? '⇄' : '↛'}</span>
+          <span>${escapeHtml(item.nameB)}</span>
+          <button onclick="removeExclusionPair('${item.fromId}', '${item.toId}', ${item.mutual})" title="Supprimer cette règle"
+            class="ml-0.5 text-cranberry-400 hover:text-cranberry-800 cursor-pointer">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </span>
+      `).join('');
+    }
+
+    // =========================================================================
+    // RENDU DES CODES SECRETS (VUE ORGANISATEUR)
+    // =========================================================================
+    function renderResults() {
+      if (!state.assignments || !state.codes) return;
+
+      updateShareUrlField();
+
+      const toggleBtn = document.getElementById('toggle-spoilers-btn');
+      if (showSpoilersInAdmin) {
+        toggleBtn.innerHTML = `<i data-lucide="eye-off" class="w-4 h-4"></i><span>Masquer qui tire qui</span>`;
+      } else {
+        toggleBtn.innerHTML = `<i data-lucide="eye" class="w-4 h-4"></i><span>Révéler qui tire qui (Spoiler)</span>`;
+      }
+
+      const listEl = document.getElementById('codes-cards-list');
+      listEl.innerHTML = state.participants.map(giver => {
+        const code = state.codes[giver.id] || '---';
+        const receiverId = state.assignments[giver.id];
+        const receiver = state.participants.find(p => p.id === receiverId);
+
+        return `
+          <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200/90 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full bg-pine-700 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  ${escapeHtml(giver.name.charAt(0).toUpperCase())}
+                </div>
+                <span class="font-bold text-sm sm:text-base text-slate-800 truncate">${escapeHtml(giver.name)}</span>
+              </div>
+
+              <div class="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-gold-300 shadow-2xs">
+                <span class="font-mono font-bold text-sm text-cranberry-800 tracking-wider">${escapeHtml(code)}</span>
+                <button onclick="copySingleCode('${giver.id}')" title="Copier uniquement le code"
+                  class="p-1 rounded-lg hover:bg-stone-100 text-slate-500 hover:text-slate-800 transition cursor-pointer">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            ${showSpoilersInAdmin ? `
+              <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs flex items-center justify-between">
+                <span class="text-amber-800">Offre à :</span>
+                <strong class="text-cranberry-800 font-bold">${escapeHtml(receiver ? receiver.name : '?')}</strong>
+              </div>
+            ` : ''}
+
+            <div class="flex gap-2 pt-1">
+              <button onclick="copyInviteMessage('${giver.id}')"
+                class="flex-1 py-2 px-3 rounded-xl bg-pine-700 hover:bg-pine-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>Copier l'invitation (Lien + Code)</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleOrganizerSpoilers() {
+      showSpoilersInAdmin = !showSpoilersInAdmin;
+      renderResults();
+    }
+
+    // =========================================================================
+    // ENCODAGE DU TIRAGE DANS L'URL (POUR ACCÈS MULTI-APPAREILS SANS SERVEUR)
+    // =========================================================================
+    function encodePayload(obj) {
+      const json = JSON.stringify(obj);
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+
+    function decodePayload(str) {
+      const json = decodeURIComponent(escape(atob(str)));
+      return JSON.parse(json);
+    }
+
+    function buildEventShareUrl() {
+      if (!state.assignments || !state.codes) return window.location.href.split('#')[0];
+
+      // Structure compacte : { r: roomId, e: eventName, b: budget, d: date, m: { [CODE]: [participantId, giverName, receiverId, receiverName, receiverWish] } }
+      const mapping = {};
+      for (const giver of state.participants) {
+        const code = state.codes[giver.id];
+        const receiver = state.participants.find(p => p.id === state.assignments[giver.id]);
+        if (code && receiver) {
+          mapping[code] = [giver.id, giver.name, receiver.id, receiver.name, receiver.wish || ''];
+        }
+      }
+
+      const payload = {
+        r: state.roomId || '',
+        e: state.eventName,
+        b: state.budget,
+        d: state.eventDate,
+        m: mapping
+      };
+
+      const baseUrl = window.location.href.split('#')[0];
+      return `${baseUrl}#tirage=${encodePayload(payload)}`;
+    }
+
+    function syncUrlHashWithCurrentDraw() {
+      // Ne pas écraser #admin dans la barre d'adresse de l'organisateur
+      if (isAdminRoute) return;
+      try {
+        const fullUrl = buildEventShareUrl();
+        const hashPart = fullUrl.split('#')[1];
+        if (hashPart) {
+          history.replaceState(null, '', `#${hashPart}`);
+        }
+      } catch (e) {
+        console.warn('Impossible de mettre à jour le hash URL', e);
+      }
+    }
+
+    function loadDrawFromUrlHash(hashStr) {
+      try {
+        const data = decodePayload(hashStr);
+        if (!data || !data.m || typeof data.m !== 'object') return false;
+
+        const participantsMap = new Map();
+        const assignments = {};
+        const codes = {};
+
+        const entries = Object.entries(data.m);
+
+        entries.forEach(([code, tuple], index) => {
+          // Rétrocompatibilité entre ancien format (3 éléments) et nouveau format avec IDs stables (5 éléments)
+          let gId, giverName, rId, receiverName, receiverWish;
+          if (tuple.length >= 5) {
+            [gId, giverName, rId, receiverName, receiverWish] = tuple;
+          } else {
+            [giverName, receiverName, receiverWish] = tuple;
+            gId = `u_${giverName}`;
+            rId = `u_${receiverName}`;
+          }
+
+          if (!participantsMap.has(gId)) {
+            participantsMap.set(gId, { id: gId, name: giverName, wish: '' });
+          }
+          if (!participantsMap.has(rId)) {
+            participantsMap.set(rId, { id: rId, name: receiverName, wish: receiverWish || '' });
+          } else if (receiverWish) {
+            participantsMap.get(rId).wish = receiverWish;
+          }
+
+          assignments[gId] = rId;
+          codes[gId] = code;
+        });
+
+        state.roomId = data.r || '';
+        state.eventName = data.e || 'Secret Santa de Noël';
+        state.budget = data.b || '';
+        state.eventDate = data.d || '';
+        state.participants = Array.from(participantsMap.values());
+        state.exclusions = [];
+        state.assignments = assignments;
+        state.codes = codes;
+
+        return true;
+      } catch (e) {
+        console.error('Erreur décodage tirage depuis URL', e);
+        return false;
+      }
+    }
+
+    function updateShareUrlField() {
+      const field = document.getElementById('event-share-url');
+      if (field) {
+        field.value = buildEventShareUrl();
+      }
+    }
+
+    function copyEventBaseUrl() {
+      const url = buildEventShareUrl();
+      copyToClipboard(url, 'Lien du portail Secret Santa copié !');
+    }
+
+    function copySingleCode(giverId) {
+      const giver = state.participants.find(p => p.id === giverId);
+      const code = state.codes[giverId];
+      if (!giver || !code) return;
+      copyToClipboard(code, `Code "${code}" copié pour ${giver.name} !`);
+    }
+
+    function copyInviteMessage(giverId) {
+      const giver = state.participants.find(p => p.id === giverId);
+      const code = state.codes[giverId];
+      if (!giver || !code) return;
+
+      const url = buildEventShareUrl();
+      const eventTitle = state.eventName || 'Secret Santa';
+      const budgetLine = state.budget ? `\n💰 Budget : ${state.budget}` : '';
+      const dateLine = state.eventDate ? `\n📅 Date : ${state.eventDate}` : '';
+
+      const message = `🎅 Salut ${giver.name} !\nVoici ton accès pour le "${eventTitle}" :${budgetLine}${dateLine}\n\n1️⃣ Ouvre ce lien : ${url}\n2️⃣ Entre ton code secret : ${code}\n\nChut, garde bien le secret ! 🎄`;
+
+      copyToClipboard(message, `Invitation copiée pour ${giver.name} !`);
+    }
+
+    function copyAllCodesSummary() {
+      if (!state.assignments || !state.codes) return;
+      const url = buildEventShareUrl();
+      const lines = [
+        `🎄 Codes secrets — ${state.eventName || 'Secret Santa'}`,
+        `🔗 Lien du portail : ${url}`,
+        ''
+      ];
+      for (const giver of state.participants) {
+        lines.push(`• ${giver.name} : ${state.codes[giver.id]}`);
+      }
+      copyToClipboard(lines.join('\n'), 'Liste de tous les codes copiée !');
+    }
+
+    function copyToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('Impossible de copier automatiquement.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // RÉINITIALISATION & NOTIFICATIONS TOAST
+    // =========================================================================
+    function openResetModal() {
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+
+    function confirmResetAll() {
+      state = {
+        eventName: 'Secret Santa de Noël 2026',
+        budget: '20 €',
+        eventDate: '25 décembre',
+        participants: [],
+        exclusions: [],
+        assignments: null,
+        codes: {}
+      };
+      localStorage.removeItem(STORAGE_KEY);
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      document.getElementById('event-name').value = state.eventName;
+      document.getElementById('event-budget').value = state.budget;
+      document.getElementById('event-date').value = state.eventDate;
+      updateHeaderTitle();
+      invalidateDraw();
+      renderAll();
+      closeResetModal();
+      showToast('Tout a été réinitialisé.', 'info');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-pine-800 text-white border-pine-600',
+        error: 'bg-cranberry-800 text-white border-cranberry-600',
+        info: 'bg-slate-800 text-white border-slate-600'
+      };
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
