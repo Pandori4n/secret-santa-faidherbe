@@ -193,6 +193,37 @@
   <!-- Notification Toast (remplace alert) -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
 
+  <!-- ======================================================================= -->
+  <!-- ÉCRAN DE BIENVENUE VERROUILLÉ (SAS D'ENTRÉE VERT NOËL)                  -->
+  <!-- ======================================================================= -->
+  <div id="site-gate-overlay" class="fixed inset-0 z-40 bg-gradient-to-br from-pine-900 via-pine-800 to-pine-900 flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-white/10 backdrop-blur-md border-2 border-gold-400/50 rounded-3xl p-7 sm:p-9 text-center text-white shadow-2xl space-y-6">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-gold-400/20 border border-gold-300/50 flex items-center justify-center shadow-inner">
+        <i data-lucide="trees" class="w-8 h-8 text-gold-300"></i>
+      </div>
+      <div>
+        <span class="text-xs font-bold uppercase tracking-widest text-gold-300">Accès Privé • Noël 2026</span>
+        <h2 class="font-serif text-2xl sm:text-3xl font-bold mt-1.5">Bienvenue au Secret Santa</h2>
+        <p class="text-pine-100 text-sm mt-2">
+          Saisis le mot de passe de la famille pour entrer.
+        </p>
+      </div>
+
+      <form id="site-gate-form" class="space-y-4">
+        <input type="password" id="site-gate-input" placeholder="Mot de passe d'entrée..." autocomplete="off"
+          class="w-full px-4 py-3.5 rounded-2xl bg-white text-slate-900 border-2 border-gold-300 focus:border-gold-400 focus:ring-4 focus:ring-gold-400/25 outline-none text-center text-lg font-semibold placeholder:text-slate-400 transition" />
+        <p id="site-gate-error" class="hidden text-xs sm:text-sm text-amber-200 font-medium bg-cranberry-900/60 border border-cranberry-400/40 py-2 px-3 rounded-xl">
+          Mot de passe incorrect. Réessaie !
+        </p>
+        <button type="submit"
+          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-gold-400 via-gold-300 to-gold-400 hover:brightness-105 text-pine-950 font-bold text-base shadow-lg flex items-center justify-center gap-2 transition cursor-pointer">
+          <i data-lucide="door-open" class="w-5 h-5"></i>
+          <span>Entrer</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- En-tête festif -->
   <header class="relative z-10 bg-gradient-to-r from-cranberry-900 via-cranberry-800 to-pine-900 text-white shadow-lg border-b-4 border-gold-400">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
@@ -308,14 +339,9 @@
                 <i data-lucide="check" class="w-4 h-4"></i>
                 <span>Enregistrer mes envies</span>
               </button>
-              <button type="button" id="btn-copy-updated-link" onclick="copyUpdatedPortalUrl()"
-                class="hidden py-2.5 px-3.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-pine-950 text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
-                <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
-                <span>Copier le lien à jour</span>
-              </button>
             </div>
             <p id="portal-wish-sync-status" class="text-[11px] text-pine-800 leading-relaxed flex items-center gap-1.5">
-              <i data-lucide="refresh-cw" class="w-3 h-3 text-pine-600 shrink-0"></i>
+              <i data-lucide="cloud-check" class="w-3.5 h-3.5 text-pine-700 shrink-0"></i>
               <span>Synchronisation automatique activée : ton Secret Santa verra tes envies dès qu'il consultera son tirage.</span>
             </p>
           </div>
@@ -566,14 +592,14 @@
         </div>
 
         <div class="p-6 space-y-6">
-          <!-- Encadré explicatif Lien du tirage + Codes -->
+          <!-- Encadré explicatif Lien court du portail + Codes -->
           <div class="bg-gold-50/90 border border-gold-300 rounded-2xl p-4 sm:p-5 space-y-3">
             <div class="flex items-start gap-3">
               <i data-lucide="share-2" class="w-5 h-5 text-gold-600 shrink-0 mt-0.5"></i>
               <div class="text-xs sm:text-sm text-slate-700 space-y-1">
-                <p class="font-bold text-slate-900">Comment partager avec les participants à distance ?</p>
+                <p class="font-bold text-slate-900">Comment partager avec les participants ?</p>
                 <p>
-                  Pour que les participants puissent entrer leur code depuis <strong>leur propre téléphone ou ordinateur</strong>, envoyez-leur le <strong>lien de cet événement</strong> accompagné de leur <strong>code secret</strong> (le bouton <em>"Copier l'invitation"</em> inclut les deux automatiquement !).
+                  Envoyez-leur simplement l'<strong>adresse courte du site</strong>, le mot de passe d'entrée (<strong>Bégard</strong>) et leur <strong>code secret personnel</strong> (le bouton <em>"Copier l'invitation"</em> prépare tout le message automatiquement !).
                 </p>
               </div>
             </div>
@@ -583,7 +609,7 @@
               <button onclick="copyEventBaseUrl()"
                 class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition cursor-pointer">
                 <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                <span>Copier le lien du portail</span>
+                <span>Copier le lien du site</span>
               </button>
             </div>
           </div>
@@ -615,23 +641,23 @@
 
   </main>
 
-  <!-- MODALE CODE PIN ORGANISATEUR (VÉRIFICATION OU CRÉATION) -->
-  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <!-- MODALE MOT DE PASSE ORGANISATEUR (VÉRIFICATION OU CRÉATION) -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
       <div class="flex items-center gap-3 text-pine-800">
         <div class="w-10 h-10 rounded-xl bg-pine-100 flex items-center justify-center shrink-0">
           <i data-lucide="lock" class="w-5 h-5 text-pine-700"></i>
         </div>
         <div>
-          <h3 id="pin-modal-title" class="font-serif text-lg font-bold text-slate-800">Accès Organisateur</h3>
-          <p id="pin-modal-subtitle" class="text-xs text-slate-500">Entrez votre code PIN pour déverrouiller</p>
+          <h3 id="pin-modal-title" class="font-serif text-lg font-bold text-slate-800">Espace Organisateur</h3>
+          <p id="pin-modal-subtitle" class="text-xs text-slate-500">Entrez le mot de passe administrateur</p>
         </div>
       </div>
 
       <form id="pin-modal-form" class="space-y-3">
-        <input type="password" id="pin-modal-input" inputmode="numeric" maxlength="8" placeholder="Ex: 1234"
-          class="w-full px-4 py-3 rounded-xl bg-stone-50 border-2 border-stone-200 focus:bg-white focus:border-pine-600 outline-none text-center font-mono text-xl font-bold tracking-widest" />
-        <p id="pin-modal-error" class="hidden text-xs text-red-600 text-center font-medium">Code PIN incorrect.</p>
+        <input type="password" id="pin-modal-input" autocomplete="current-password" placeholder="Mot de passe..."
+          class="w-full px-4 py-3 rounded-xl bg-stone-50 border-2 border-stone-200 focus:bg-white focus:border-pine-600 outline-none text-center text-base font-semibold" />
+        <p id="pin-modal-error" class="hidden text-xs text-red-600 text-center font-medium">Mot de passe incorrect.</p>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closePinModal()" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-sm font-semibold cursor-pointer">Annuler</button>
           <button type="submit" class="px-4 py-2 rounded-xl bg-pine-700 hover:bg-pine-800 text-white text-sm font-semibold cursor-pointer">Valider</button>
@@ -666,6 +692,9 @@
     // ÉTAT DE L'APPLICATION & PERSISTANCE
     // =========================================================================
     const STORAGE_KEY = 'secret_santa_codes_v2';
+    const GLOBAL_ROOM_ID = 'faidherbe_main_2026';
+    const SITE_GATE_SESSION_KEY = 'santa_gate_unlocked_v1';
+    const ADMIN_SESSION_KEY = 'santa_admin_unlocked_v1';
 
     const FESTIVE_WORDS = [
       'SAPIN', 'RENNE', 'LUTIN', 'NEIGE', 'ETOILE', 'CADEAU',
@@ -674,13 +703,13 @@
     ];
 
     let state = {
-      roomId: '',        // Identifiant unique de la salle pour la synchronisation temps réel
+      roomId: GLOBAL_ROOM_ID,
       eventName: 'Secret Santa de Noël 2026',
       budget: '20 €',
       eventDate: '25 décembre',
-      adminPin: '',      // Code PIN optionnel pour verrouiller l'accès organisateur
-      participants: [], // { id, name, wish }
-      exclusions: [],   // { id, fromId, toId }
+      adminPassword: '', // Mot de passe organisateur sauvegardé dans Firebase
+      participants: [],  // { id, name, wish }
+      exclusions: [],    // { id, fromId, toId }
       assignments: null, // { [giverId]: receiverId }
       codes: {}          // { [giverId]: "SAPIN-42" }
     };
@@ -690,6 +719,117 @@
     let selectedGroupIds = new Set();
     let currentLoggedGiverId = null;
     let isAdminRoute = false; // Vrai uniquement si l'URL contient #admin
+    let isAdminAuthenticated = false;
+
+    // =========================================================================
+    // SAS D'ENTRÉE DU SITE ("Bégard") & AUTHENTIFICATION ADMIN
+    // =========================================================================
+    function normalizeGateWord(str) {
+      return String(str || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function initSiteGate() {
+      const overlay = document.getElementById('site-gate-overlay');
+      const form = document.getElementById('site-gate-form');
+      const input = document.getElementById('site-gate-input');
+      const err = document.getElementById('site-gate-error');
+
+      if (sessionStorage.getItem(SITE_GATE_SESSION_KEY) === '1') {
+        overlay.classList.add('hidden');
+        return;
+      }
+
+      input.addEventListener('input', () => err.classList.add('hidden'));
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (normalizeGateWord(input.value) === 'begard') {
+          sessionStorage.setItem(SITE_GATE_SESSION_KEY, '1');
+          overlay.classList.add('hidden');
+          if (isAdminRoute && !isAdminAuthenticated) {
+            promptAdminPassword();
+          }
+        } else {
+          err.classList.remove('hidden');
+          input.select();
+        }
+      });
+    }
+
+    function promptAdminPassword() {
+      const modal = document.getElementById('pin-modal');
+      const title = document.getElementById('pin-modal-title');
+      const subtitle = document.getElementById('pin-modal-subtitle');
+      const input = document.getElementById('pin-modal-input');
+      const err = document.getElementById('pin-modal-error');
+      const form = document.getElementById('pin-modal-form');
+
+      if (sessionStorage.getItem(ADMIN_SESSION_KEY) === '1') {
+        isAdminAuthenticated = true;
+        switchMainView('organizer');
+        return;
+      }
+
+      const hasExistingPassword = Boolean(state.adminPassword && state.adminPassword.trim());
+      input.type = 'password';
+      input.inputMode = 'text';
+      input.maxLength = 40;
+      input.placeholder = hasExistingPassword ? 'Mot de passe admin...' : 'Choisis un mot de passe...';
+      input.value = '';
+      err.classList.add('hidden');
+
+      if (hasExistingPassword) {
+        title.textContent = 'Espace Organisateur protégé';
+        subtitle.textContent = 'Saisis ton mot de passe administrateur pour accéder aux réglages.';
+      } else {
+        title.textContent = 'Créer ton mot de passe Admin';
+        subtitle.textContent = 'Définis un mot de passe qui sera exigé pour ouvrir #admin.';
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const val = input.value.trim();
+        if (!val) return;
+
+        if (!hasExistingPassword) {
+          state.adminPassword = val;
+          saveState();
+          if (window.CloudSync?.enabled) {
+            await window.CloudSync.saveRoom(GLOBAL_ROOM_ID, { adminPassword: val });
+          }
+          isAdminAuthenticated = true;
+          sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+          modal.classList.add('hidden');
+          switchMainView('organizer');
+          showToast('Mot de passe organisateur enregistré !', 'success');
+        } else if (val === state.adminPassword) {
+          isAdminAuthenticated = true;
+          sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+          modal.classList.add('hidden');
+          switchMainView('organizer');
+        } else {
+          err.textContent = 'Mot de passe administrateur incorrect.';
+          err.classList.remove('hidden');
+          input.select();
+        }
+      };
+    }
+
+    function closePinModal() {
+      document.getElementById('pin-modal').classList.add('hidden');
+      if (!isAdminAuthenticated) {
+        isAdminRoute = false;
+        document.getElementById('header-nav-buttons').classList.add('hidden');
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        switchMainView('participant');
+      }
+    }
 
     // =========================================================================
     // INITIALISATION
@@ -710,32 +850,18 @@
       }
     }
 
-    function saveState() {
-      if (!isAdminRoute) return;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.warn('Impossible de sauvegarder dans localStorage', e);
-      }
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          state = { ...state, ...parsed };
-        }
-      } catch (e) {
-        console.warn('Impossible de charger depuis localStorage', e);
-      }
-      const nameInput = document.getElementById('event-name');
-      const budgetInput = document.getElementById('event-budget');
-      const dateInput = document.getElementById('event-date');
-      if (nameInput) nameInput.value = state.eventName || '';
-      if (budgetInput) budgetInput.value = state.budget || '';
-      if (dateInput) dateInput.value = state.eventDate || '';
-      updateHeaderTitle();
+    async function saveStateToCloud() {
+      if (!window.CloudSync || !window.CloudSync.enabled) return false;
+      return await window.CloudSync.saveRoom(GLOBAL_ROOM_ID, {
+        eventName: state.eventName,
+        budget: state.budget,
+        eventDate: state.eventDate,
+        adminPassword: state.adminPassword || '',
+        participants: state.participants,
+        exclusions: state.exclusions,
+        assignments: state.assignments,
+        codes: state.codes
+      });
     }
 
     function bindEventInputs() {
@@ -748,31 +874,19 @@
         nameInput.addEventListener('input', (e) => {
           state.eventName = e.target.value;
           updateHeaderTitle();
-          saveState();
-          if (state.assignments) {
-            syncUrlHashWithCurrentDraw();
-            updateShareUrlField();
-          }
+          saveStateToCloud();
         });
       }
       if (budgetInput) {
         budgetInput.addEventListener('input', (e) => {
           state.budget = e.target.value;
-          saveState();
-          if (state.assignments) {
-            syncUrlHashWithCurrentDraw();
-            updateShareUrlField();
-          }
+          saveStateToCloud();
         });
       }
       if (dateInput) {
         dateInput.addEventListener('input', (e) => {
           state.eventDate = e.target.value;
-          saveState();
-          if (state.assignments) {
-            syncUrlHashWithCurrentDraw();
-            updateShareUrlField();
-          }
+          saveStateToCloud();
         });
       }
       if (addForm) {
@@ -786,8 +900,9 @@
     document.addEventListener('DOMContentLoaded', async () => {
       createSnowflakes();
       lucide.createIcons();
+      initSiteGate();
 
-      // Initialiser la synchronisation cloud temps réel si disponible
+      // Initialiser la synchronisation cloud temps réel
       if (window.CloudSync) {
         await window.CloudSync.init();
       }
@@ -795,75 +910,89 @@
       const hash = window.location.hash || '';
       isAdminRoute = (hash === '#admin' || hash.startsWith('#admin&'));
 
+      loadState();
+      state.roomId = GLOBAL_ROOM_ID;
+
+      // Charger immédiatement les données depuis Firebase si disponibles
+      if (window.CloudSync?.enabled) {
+        await new Promise((resolve) => {
+          let resolved = false;
+          window.CloudSync.listenRoom(GLOBAL_ROOM_ID, (cloudData) => {
+            applyCloudDataToState(cloudData);
+            if (!resolved) {
+              resolved = true;
+              resolve();
+            }
+          });
+          setTimeout(() => {
+            if (!resolved) {
+              resolved = true;
+              resolve();
+            }
+          }, 1500);
+        });
+      }
+
+      bindCodeLookupForm();
+
       if (isAdminRoute) {
-        // Route #admin : charger l'espace organisateur complet
-        loadState();
         document.getElementById('header-nav-buttons').classList.remove('hidden');
         bindEventInputs();
-        bindCodeLookupForm();
         renderAll();
-        switchMainView('organizer');
-
-        if (state.roomId && window.CloudSync?.enabled) {
-          startCloudSyncListener(state.roomId);
+        if (sessionStorage.getItem(SITE_GATE_SESSION_KEY) === '1') {
+          promptAdminPassword();
         }
       } else {
-        // Route par défaut ou #tirage=... : mode 100% participant sans aucun accès admin
         if (hash.startsWith('#tirage=')) {
           loadDrawFromUrlHash(hash.substring(8));
-        } else {
-          loadState();
         }
         updateHeaderTitle();
-        bindCodeLookupForm();
         switchMainView('participant');
-
-        if (state.roomId && window.CloudSync?.enabled) {
-          startCloudSyncListener(state.roomId);
-        }
       }
     });
 
+    function applyCloudDataToState(cloudData) {
+      if (!cloudData) return;
+
+      if (cloudData.eventName) state.eventName = cloudData.eventName;
+      if (cloudData.budget !== undefined) state.budget = cloudData.budget;
+      if (cloudData.eventDate !== undefined) state.eventDate = cloudData.eventDate;
+      if (cloudData.adminPassword) state.adminPassword = cloudData.adminPassword;
+      if (cloudData.assignments) state.assignments = cloudData.assignments;
+      if (cloudData.codes) state.codes = cloudData.codes;
+      if (Array.isArray(cloudData.exclusions)) state.exclusions = cloudData.exclusions;
+
+      if (Array.isArray(cloudData.participants)) {
+        state.participants = cloudData.participants;
+      }
+
+      updateHeaderTitle();
+
+      if (isAdminRoute) {
+        const nameInput = document.getElementById('event-name');
+        const budgetInput = document.getElementById('event-budget');
+        const dateInput = document.getElementById('event-date');
+        if (nameInput && document.activeElement !== nameInput) nameInput.value = state.eventName || '';
+        if (budgetInput && document.activeElement !== budgetInput) budgetInput.value = state.budget || '';
+        if (dateInput && document.activeElement !== dateInput) dateInput.value = state.eventDate || '';
+        saveState();
+        renderAll();
+      }
+
+      // Si un participant est connecté sur sa carte résultat, rafraîchir les envies de sa cible en direct
+      if (currentLoggedGiverId && state.assignments && state.assignments[currentLoggedGiverId]) {
+        const receiverId = state.assignments[currentLoggedGiverId];
+        const receiver = state.participants.find(p => p.id === receiverId);
+        if (receiver) {
+          refreshDisplayedReceiverWish(receiver);
+        }
+      }
+    }
+
     function startCloudSyncListener(roomId) {
       if (!window.CloudSync || !window.CloudSync.enabled || !roomId) return;
-
       window.CloudSync.listenRoom(roomId, (cloudData) => {
-        if (!cloudData) return;
-
-        // Mettre à jour les détails de l'événement et les envies des participants en direct
-        if (cloudData.eventName) state.eventName = cloudData.eventName;
-        if (cloudData.budget !== undefined) state.budget = cloudData.budget;
-        if (cloudData.eventDate !== undefined) state.eventDate = cloudData.eventDate;
-        if (cloudData.assignments) state.assignments = cloudData.assignments;
-        if (cloudData.codes) state.codes = cloudData.codes;
-
-        if (Array.isArray(cloudData.participants)) {
-          // Fusionner proprement les souhaits mis à jour
-          cloudData.participants.forEach(cp => {
-            const localP = state.participants.find(p => p.id === cp.id || p.name === cp.name);
-            if (localP) {
-              localP.wish = cp.wish || '';
-            } else {
-              state.participants.push(cp);
-            }
-          });
-        }
-
-        updateHeaderTitle();
-
-        if (isAdminRoute) {
-          saveState();
-          renderParticipants();
-        }
-
-        // Si un participant est actuellement connecté sur sa carte résultat, rafraîchir les envies de sa cible en direct !
-        if (currentLoggedGiverId && state.assignments && state.assignments[currentLoggedGiverId]) {
-          const receiverId = state.assignments[currentLoggedGiverId];
-          const receiver = state.participants.find(p => p.id === receiverId);
-          if (receiver) {
-            refreshDisplayedReceiverWish(receiver);
-          }
-        }
+        applyCloudDataToState(cloudData);
       });
     }
 
@@ -892,7 +1021,9 @@
         document.getElementById('header-nav-buttons').classList.remove('hidden');
         bindEventInputs();
         renderAll();
-        switchMainView('organizer');
+        if (sessionStorage.getItem(SITE_GATE_SESSION_KEY) === '1') {
+          promptAdminPassword();
+        }
       }
     });
 
@@ -909,7 +1040,7 @@
     }
 
     function switchMainView(view) {
-      if (view === 'organizer' && !isAdminRoute) {
+      if (view === 'organizer' && (!isAdminRoute || !isAdminAuthenticated)) {
         return;
       }
       const portalView = document.getElementById('participant-portal-view');
@@ -921,7 +1052,7 @@
         portalView.classList.remove('hidden');
         orgView.classList.add('hidden');
 
-        if (isAdminRoute) {
+        if (isAdminRoute && isAdminUnlocked) {
           btnPart.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-cranberry-900 shadow-sm transition cursor-pointer';
           btnOrg.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition cursor-pointer';
         }
@@ -931,6 +1062,41 @@
 
         btnOrg.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-cranberry-900 shadow-sm transition cursor-pointer';
         btnPart.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/20 transition cursor-pointer';
+      }
+      lucide.createIcons();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Impossible de sauvegarder dans localStorage', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+        }
+      } catch (e) {
+        console.warn('Impossible de charger localStorage', e);
+      }
+    }
+
+    function renderAll() {
+      updateHeaderTitle();
+      renderParticipants();
+      renderExclusionSelects();
+      renderExclusionsList();
+      if (state.assignments && state.codes && Object.keys(state.codes).length > 0) {
+        renderResults();
+        const resultsSection = document.getElementById('results-section');
+        if (resultsSection) resultsSection.classList.remove('hidden');
+        const btnLabel = document.getElementById('btn-draw-label');
+        if (btnLabel) btnLabel.textContent = 'Relancer un nouveau tirage';
       }
       lucide.createIcons();
     }
@@ -972,7 +1138,7 @@
       }
 
       if (!state.assignments || !state.codes) {
-        errorMsg.textContent = 'Aucun tirage n’est chargé sur cette page. Utilise le lien fourni par l’organisateur.';
+        errorMsg.textContent = 'Aucun tirage au sort n’a encore été publié par l’organisateur.';
         errorMsg.classList.remove('hidden');
         return;
       }
@@ -1013,14 +1179,6 @@
       // Pré-remplir le champ d'idées cadeaux personnelles du participant connecté
       const myWishInput = document.getElementById('portal-my-wish-input');
       myWishInput.value = giver.wish || '';
-      document.getElementById('btn-copy-updated-link').classList.add('hidden');
-
-      const syncStatusEl = document.getElementById('portal-wish-sync-status');
-      if (window.CloudSync?.enabled && state.roomId) {
-        syncStatusEl.innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5 text-pine-700 shrink-0"></i><span>Synchronisation automatique activée : ton Secret Santa verra tes envies en direct !</span>`;
-      } else {
-        syncStatusEl.innerHTML = `<i data-lucide="info" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i><span>Mode hors-ligne : clique sur « Copier le lien à jour » après sauvegarde pour partager tes envies.</span>`;
-      }
 
       const metaEl = document.getElementById('portal-event-meta');
       let metaHtml = '';
@@ -1065,29 +1223,12 @@
       const myWishInput = document.getElementById('portal-my-wish-input');
       giver.wish = myWishInput.value.trim();
 
-      saveState();
-      syncUrlHashWithCurrentDraw();
-      updateShareUrlField();
-
-      // Synchronisation automatique en ligne si activée
-      if (window.CloudSync?.enabled && state.roomId) {
-        const synced = await window.CloudSync.saveRoom(state.roomId, {
-          participants: state.participants
-        });
-        if (synced) {
-          showToast('Tes idées cadeaux sont enregistrées et synchronisées automatiquement !', 'success');
-          return;
-        }
+      const synced = await saveStateToCloud();
+      if (synced) {
+        showToast('Tes idées cadeaux sont enregistrées et visibles par ton Secret Santa !', 'success');
+      } else {
+        showToast('Erreur de connexion lors de l’enregistrement.', 'error');
       }
-
-      // Repli si pas de cloud
-      document.getElementById('btn-copy-updated-link').classList.remove('hidden');
-      showToast('Idées enregistrées ! Utilise le bouton pour partager le lien à jour.', 'success');
-    }
-
-    function copyUpdatedPortalUrl() {
-      const url = buildEventShareUrl();
-      copyToClipboard(url, 'Lien mis à jour copié ! Partage-le dans le groupe.');
     }
 
     // =========================================================================
@@ -1123,7 +1264,7 @@
       nameEl.value = '';
       nameEl.focus();
 
-      saveState();
+      saveStateToCloud();
       renderAll();
       showToast(`${name} a rejoint le Secret Santa !`, 'success');
     }
@@ -1135,7 +1276,7 @@
       // Nettoyer les exclusions liées à ce participant
       state.exclusions = state.exclusions.filter(ex => ex.fromId !== id && ex.toId !== id);
       invalidateDraw();
-      saveState();
+      saveStateToCloud();
       renderAll();
       if (person) {
         showToast(`${person.name} a été retiré(e).`, 'info');
@@ -1172,7 +1313,7 @@
       document.getElementById('event-date').value = state.eventDate;
       updateHeaderTitle();
 
-      saveState();
+      saveStateToCloud();
       renderAll();
       showToast('Exemple de famille chargé avec exclusions (Mère ⇄ Fils & Couple) !', 'success');
     }
@@ -1229,7 +1370,7 @@
       }
 
       invalidateDraw();
-      saveState();
+      saveStateToCloud();
       renderAll();
     }
 
@@ -1336,7 +1477,7 @@
 
       selectedGroupIds.clear();
       invalidateDraw();
-      saveState();
+      saveStateToCloud();
       renderAll();
 
       if (addedCount > 0) {
@@ -1407,7 +1548,7 @@
     function clearAllExclusions() {
       state.exclusions = [];
       invalidateDraw();
-      saveState();
+      saveStateToCloud();
       renderAll();
       showToast('Toutes les règles d\'exclusion ont été effacées.', 'info');
     }
@@ -1423,7 +1564,7 @@
         );
       }
       invalidateDraw();
-      saveState();
+      saveStateToCloud();
       renderAll();
     }
 
@@ -1461,7 +1602,7 @@
       return codesMap;
     }
 
-    function performDraw(isRedraw = false) {
+    async function performDraw(isRedraw = false) {
       const errorBox = document.getElementById('draw-error-box');
       const errorText = document.getElementById('draw-error-text');
       errorBox.classList.add('hidden');
@@ -1530,29 +1671,26 @@
       }
 
       // Succès : enregistrer les attributions et générer un code secret court pour chacun
-      if (!state.roomId) {
-        state.roomId = `santa_${Date.now().toString(36)}_${generateId()}`;
-      }
+      state.roomId = GLOBAL_ROOM_ID;
       state.assignments = result;
       state.codes = generateUniqueSecretCodes(state.participants);
       showSpoilersInAdmin = false;
       saveState();
 
-      // Publier le tirage dans le cloud pour la synchronisation temps réel des envies
+      // Publier le tirage dans le cloud pour accès direct depuis l'URL courte
       if (window.CloudSync?.enabled) {
-        window.CloudSync.saveRoom(state.roomId, {
+        window.CloudSync.saveRoom(GLOBAL_ROOM_ID, {
           eventName: state.eventName,
           budget: state.budget,
           eventDate: state.eventDate,
+          adminPassword: state.adminPassword || '',
           participants: state.participants,
+          exclusions: state.exclusions,
           assignments: state.assignments,
           codes: state.codes
         });
-        startCloudSyncListener(state.roomId);
+        startCloudSyncListener(GLOBAL_ROOM_ID);
       }
-
-      // Mettre à jour l'URL avec le tirage encodé pour que le lien soit directement partageable
-      syncUrlHashWithCurrentDraw();
 
       renderResults();
 
@@ -1561,7 +1699,7 @@
       document.getElementById('btn-draw-label').textContent = 'Relancer un nouveau tirage';
 
       fireConfetti();
-      showToast(isRedraw ? 'Nouveau tirage et nouveaux codes générés !' : 'Tirage réussi ! Les codes secrets sont prêts.', 'success');
+      showToast(isRedraw ? 'Nouveau tirage et nouveaux codes publiés !' : 'Tirage réussi et publié en ligne !', 'success');
 
       setTimeout(() => {
         resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1589,20 +1727,113 @@
     }
 
     // =========================================================================
-    // RENDU DE L'INTERFACE ORGANISATEUR
+    // URL COURTE DU PORTAIL & PARTAGE DES INVITATIONS
     // =========================================================================
-    function renderAll() {
-      renderParticipants();
-      renderExclusionSelects();
-      renderExclusionsList();
-      if (state.assignments && Object.keys(state.codes || {}).length > 0) {
-        document.getElementById('results-section').classList.remove('hidden');
-        document.getElementById('btn-draw-label').textContent = 'Relancer un nouveau tirage';
-        renderResults();
-      }
-      lucide.createIcons();
+    function buildEventShareUrl() {
+      return window.location.href.split('#')[0];
     }
 
+    function updateShareUrlField() {
+      const field = document.getElementById('event-share-url');
+      if (field) {
+        field.value = buildEventShareUrl();
+      }
+    }
+
+    function copyEventBaseUrl() {
+      const url = buildEventShareUrl();
+      copyToClipboard(url, 'Lien court du site copié !');
+    }
+
+    function copySingleCode(giverId) {
+      const giver = state.participants.find(p => p.id === giverId);
+      const code = state.codes[giverId];
+      if (!giver || !code) return;
+      copyToClipboard(code, `Code "${code}" copié pour ${giver.name} !`);
+    }
+
+    function copyInviteMessage(giverId) {
+      const giver = state.participants.find(p => p.id === giverId);
+      const code = state.codes[giverId];
+      if (!giver || !code) return;
+
+      const url = buildEventShareUrl();
+      const eventTitle = state.eventName || 'Secret Santa';
+      const budgetLine = state.budget ? `\n💰 Budget : ${state.budget}` : '';
+      const dateLine = state.eventDate ? `\n📅 Date : ${state.eventDate}` : '';
+
+      const message = `🎅 Salut ${giver.name} !\nVoici ton accès pour le "${eventTitle}" :${budgetLine}${dateLine}\n\n1️⃣ Ouvre le site : ${url}\n2️⃣ Entre ton code secret : ${code}\n\nChut, garde bien le secret ! 🎄`;
+
+      copyToClipboard(message, `Invitation copiée pour ${giver.name} !`);
+    }
+
+    function copyAllCodesSummary() {
+      if (!state.assignments || !state.codes) return;
+      const url = buildEventShareUrl();
+      const lines = [
+        `🎄 Codes secrets — ${state.eventName || 'Secret Santa'}`,
+        `🔗 Site : ${url}`,
+        ''
+      ];
+      for (const giver of state.participants) {
+        lines.push(`• ${giver.name} : ${state.codes[giver.id]}`);
+      }
+      copyToClipboard(lines.join('\n'), 'Liste de tous les codes copiée !');
+    }
+
+    function copyToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('Impossible de copier automatiquement.', 'error');
+      }
+      document.body.removeChild(textarea);
+      const message = `🎅 Salut ${giver.name} !\nVoici ton accès pour le "${eventTitle}" :${budgetLine}${dateLine}\n\n1️⃣ Ouvre le site : ${url}\n2️⃣ Mot de passe d'entrée : Bégard\n3️⃣ Ton code secret : ${code}\n\nChut, garde bien le secret ! 🎄`;
+
+      copyToClipboard(message, `Invitation copiée pour ${giver.name} !`);
+    }
+
+    function copyAllCodesSummary() {
+      if (!state.assignments || !state.codes) return;
+      const url = buildEventShareUrl();
+      const lines = [
+        `🎄 Codes secrets — ${state.eventName || 'Secret Santa'}`,
+        `🔗 Site : ${url}`,
+        `🔑 Mot de passe d'entrée : Bégard`,
+        ''
+      ];
+      for (const giver of state.participants) {
+        lines.push(`• ${giver.name} : ${state.codes[giver.id]}`);
+      }
+      copyToClipboard(lines.join('\n'), 'Liste de tous les codes copiée !');
+    }
+
+    function copyToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('Impossible de copier automatiquement.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // RENDU DE L'INTERFACE ORGANISATEUR
+    // =========================================================================
     function renderParticipants() {
       const listEl = document.getElementById('participants-list');
       const countEl = document.getElementById('participant-count');
@@ -1804,42 +2035,13 @@
     }
 
     function buildEventShareUrl() {
-      if (!state.assignments || !state.codes) return window.location.href.split('#')[0];
-
-      // Structure compacte : { r: roomId, e: eventName, b: budget, d: date, m: { [CODE]: [participantId, giverName, receiverId, receiverName, receiverWish] } }
-      const mapping = {};
-      for (const giver of state.participants) {
-        const code = state.codes[giver.id];
-        const receiver = state.participants.find(p => p.id === state.assignments[giver.id]);
-        if (code && receiver) {
-          mapping[code] = [giver.id, giver.name, receiver.id, receiver.name, receiver.wish || ''];
-        }
-      }
-
-      const payload = {
-        r: state.roomId || '',
-        e: state.eventName,
-        b: state.budget,
-        d: state.eventDate,
-        m: mapping
-      };
-
-      const baseUrl = window.location.href.split('#')[0];
-      return `${baseUrl}#tirage=${encodePayload(payload)}`;
+      // URL courte et propre directement vers le site !
+      return window.location.href.split('#')[0];
     }
 
     function syncUrlHashWithCurrentDraw() {
-      // Ne pas écraser #admin dans la barre d'adresse de l'organisateur
-      if (isAdminRoute) return;
-      try {
-        const fullUrl = buildEventShareUrl();
-        const hashPart = fullUrl.split('#')[1];
-        if (hashPart) {
-          history.replaceState(null, '', `#${hashPart}`);
-        }
-      } catch (e) {
-        console.warn('Impossible de mettre à jour le hash URL', e);
-      }
+      // Plus besoin d'allonger l'URL avec #tirage=... grâce à Firebase
+      return;
     }
 
     function loadDrawFromUrlHash(hashStr) {
@@ -1922,7 +2124,7 @@
       const budgetLine = state.budget ? `\n💰 Budget : ${state.budget}` : '';
       const dateLine = state.eventDate ? `\n📅 Date : ${state.eventDate}` : '';
 
-      const message = `🎅 Salut ${giver.name} !\nVoici ton accès pour le "${eventTitle}" :${budgetLine}${dateLine}\n\n1️⃣ Ouvre ce lien : ${url}\n2️⃣ Entre ton code secret : ${code}\n\nChut, garde bien le secret ! 🎄`;
+      const message = `🎅 Salut ${giver.name} !\nVoici ton accès pour le "${eventTitle}" :${budgetLine}${dateLine}\n\n1️⃣ Ouvre ce lien : ${url}\n2️⃣ Mot de passe d'entrée : Bégard\n3️⃣ Ton code secret personnel : ${code}\n\nChut, garde bien le secret ! 🎄`;
 
       copyToClipboard(message, `Invitation copiée pour ${giver.name} !`);
     }
@@ -1932,7 +2134,8 @@
       const url = buildEventShareUrl();
       const lines = [
         `🎄 Codes secrets — ${state.eventName || 'Secret Santa'}`,
-        `🔗 Lien du portail : ${url}`,
+        `🔗 Lien du site : ${url}`,
+        `🔑 Mot de passe d'entrée : Bégard`,
         ''
       ];
       for (const giver of state.participants) {
@@ -1969,17 +2172,22 @@
     }
 
     function confirmResetAll() {
+      const keptAdminPassword = state.adminPassword || '';
       state = {
+        roomId: GLOBAL_ROOM_ID,
         eventName: 'Secret Santa de Noël 2026',
         budget: '20 €',
         eventDate: '25 décembre',
+        adminPassword: keptAdminPassword,
         participants: [],
         exclusions: [],
         assignments: null,
         codes: {}
       };
       localStorage.removeItem(STORAGE_KEY);
-      history.replaceState(null, '', window.location.pathname + window.location.search);
+      if (window.CloudSync?.enabled) {
+        window.CloudSync.saveRoom(GLOBAL_ROOM_ID, state);
+      }
       document.getElementById('event-name').value = state.eventName;
       document.getElementById('event-budget').value = state.budget;
       document.getElementById('event-date').value = state.eventDate;
